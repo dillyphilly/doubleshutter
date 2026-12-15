@@ -5,8 +5,29 @@ Double Shutter - "Shut the Super Box!"
 """
 
 import random
+from dataclasses import dataclass
+from enum import IntEnum
 
 import questionary
+
+
+class Row(IntEnum):
+    """Represents the bottom and top rows of tiles on the board."""
+    BOTTOM = 0
+    TOP = 1
+
+
+@dataclass(frozen=True)
+class TileMove:
+    """Represents a single playable tile on the board."""
+    row: Row
+    index: int
+    value: int
+
+    @property
+    def label(self) -> str:
+        prefix = "Bot" if self.row == Row.BOTTOM else "Top"
+        return f"{prefix} {self.value}"
 
 
 class DoubleShutter:
@@ -14,122 +35,144 @@ class DoubleShutter:
     "Shut the Box!"
     """
 
-    def __init__(self):
-        self.ds = [list(range(1, 10)), list(range(9, 0, -1))]
-        self.i = 0
-        self.roll = 0
-        self.res = None
+    BOARD_SIZE = 9
+    SINGLE_DIE_THRESHOLD = 6
 
-    def run(self):
-        while self.res is None:
-            self.i += 1
+    def __init__(self) -> None:
+        # Row 0 (Bottom): 1..9 | Row 1 (Top): 9..1
+        self.board: list[list[int]] = [
+            list(range(1, self.BOARD_SIZE + 1)),
+            list(range(self.BOARD_SIZE, 0, -1)),
+        ]
+        self.turn_count: int = 0
+        self.current_roll: int = 0
+        self.final_score: int | None = None
+
+    def run(self) -> None:
+        """Execute the main game loop until the box is shut or no moves remain."""
+        while self.final_score is None:
+            self.turn_count += 1
             print(self)
-            self.turn()
-        if self.res == 0:
+            self.play_turn()
+
+        if self.final_score == 0:
             print("YOU SHUT THE BOX!! 🥇")
         else:
-            print(f"GAME OVER 😞... you scored {self.res:,}!")
+            print(f"GAME OVER 😞... you scored {self.final_score:,}!")
 
-    def turn(self):
+    def play_turn(self) -> None:
+        """Roll the dice, prompt for valid tile combinations, or end the game."""
         self.roll_dice()
-        num_options = self._number_options()
-        if num_options:
-            self.shut_numbers(num_options)
-            if self._score() == 0:
-                self.res = 0
+        move_options = self._get_move_options()
+
+        if move_options:
+            self.shut_tiles(move_options)
+            if self._calculate_score() == 0:
+                self.final_score = 0
         else:
-            self.res = self._score()
+            self.final_score = self._calculate_score()
 
-    def roll_dice(self):
-        num_dice = 2 if self._sum() > 6 else 1
-        _ = input(f"Roll {num_dice} {"dice" if num_dice > 1 else "di"}. (Press enter)")
-        self.roll = sum([random.randint(1, 6) for _ in range(num_dice)])
-        print(f"You rolled {self.roll}")
+    def roll_dice(self) -> None:
+        """Determine dice count based on visible sum and roll."""
+        num_dice = 2 if self._visible_sum() > self.SINGLE_DIE_THRESHOLD else 1
+        noun = "dice" if num_dice > 1 else "di"
+        input(f"Roll {num_dice} {noun}. (Press enter)")
 
-    def shut_numbers(self, num_options: dict[str, list[tuple[int, int]]]):
+        self.current_roll = sum(random.randint(1, 6) for _ in range(num_dice))
+        print(f"You rolled {self.current_roll}")
+
+    def shut_tiles(self, move_options: dict[str, list[TileMove]]) -> None:
+        """Prompt the user to select a combination and shut those tiles."""
         choice = questionary.select(
             "What number(s) would you like to shut?",
-            choices=num_options,
+            choices=list(move_options.keys()),
         ).ask()
-        shut_nums = num_options[choice]
-        for row, idx in shut_nums:
-            self.ds[row][idx] = 0
 
-    def _number_options(self) -> dict[str, list[tuple[int, int]]]:
-        options = self._find_combinations(self._visible(), self.roll)
-        num_options = {}
-        for num_set in options:
-            num_keys = []
-            num_vals = []
-            for row, n in num_set:
-                if row == 0:
-                    num_keys.append(f"Bot {n}")
-                    num_vals.append((0, n-1))
-                if row == 1:
-                    num_keys.append(f"Top {n}")
-                    num_vals.append((1, 9-n))
-            num_options[str(num_keys)] = num_vals
-        return num_options
+        # Gracefully exit if the user cancels the interactive prompt (e.g., Ctrl+C)
+        if choice is None:
+            raise KeyboardInterrupt("Game aborted by user.")
 
-    def _visible(self) -> list[list[int]]:
-        return [
-            [max(0, self.ds[0][i]) for i in range(9)],
-            [self.ds[1][i] if self.ds[1][i] > 0 and not self.ds[0][i] else 0 for i in range(9)],
+        for move in move_options[choice]:
+            self.board[move.row][move.index] = 0
+
+    def _get_visible_board(self) -> list[list[int]]:
+        """
+        Return a 2D representation of currently playable tiles.
+        A top tile is only visible/playable once the bottom tile in its column is shut (0).
+        """
+        bottom_visible = [max(0, val) for val in self.board[Row.BOTTOM]]
+        top_visible = [
+            top_val if top_val > 0 and bot_val == 0 else 0
+            for bot_val, top_val in zip(self.board[Row.BOTTOM], self.board[Row.TOP])
         ]
+        return [bottom_visible, top_visible]
 
-    def _sum(self) -> int:
-        return sum(sum(row) for row in self._visible())
+    def _visible_sum(self) -> int:
+        """Return the sum of all currently visible tiles."""
+        return sum(sum(row) for row in self._get_visible_board())
 
-    def _score(self) -> int:
-        visible = self._visible()
+    def _calculate_score(self) -> int:
+        """Concatenate remaining visible tile values left-to-right into an integer."""
+        visible = self._get_visible_board()
         digits = "".join(
-            str(visible[0][i] + visible[1][i])
-            for i in range(9)
-            if visible[0][i] or visible[1][i]
+            str(bot + top)
+            for bot, top in zip(visible[Row.BOTTOM], visible[Row.TOP])
+            if bot or top
         )
         return int(digits) if digits else 0
 
+    def _get_move_options(self) -> dict[str, list[TileMove]]:
+        """Find all valid tile combinations matching the current roll."""
+        combinations = self._find_combinations(
+            self._get_visible_board(), self.current_roll
+        )
+        return {
+            str([move.label for move in combo]): combo
+            for combo in combinations
+        }
+
     def __str__(self) -> str:
+        visible = self._get_visible_board()
         return (
-            f"\nTurn {self.i}:\n\n"
-            f"\tTop {[self.ds[1][i] if not self.ds[0][i] else 0 for i in range(9)]}\n"
-            f"\tBot {[self.ds[0][i] if self.ds[0][i] else 0 for i in range(9)]}\n\n"
+            f"\nTurn {self.turn_count}:\n\n"
+            f"\tTop {visible[Row.TOP]}\n"
+            f"\tBot {visible[Row.BOTTOM]}\n\n"
         )
 
     @staticmethod
-    def _find_combinations(arrays, target):
-        results = []
+    def _find_combinations(
+        board: list[list[int]], target: int
+    ) -> list[list[TileMove]]:
+        """Find all combinations of visible tiles that sum to the target roll."""
+        results: list[list[TileMove]] = []
 
-        # Flatten into (array_idx, element_idx, value) so we never lose track of origin
-        items = [
-            (arr_idx, elem_idx, val)
-            for arr_idx, arr in enumerate(arrays)
-            for elem_idx, val in enumerate(arr)
+        available_tiles = [
+            TileMove(row=Row(row_idx), index=col_idx, value=val)
+            for row_idx, row in enumerate(board)
+            for col_idx, val in enumerate(row)
             if val > 0
         ]
+        available_tiles.sort(key=lambda tile: tile.value)
 
-        # Sort by value (index 2 of the tuple) to allow early breaking
-        items.sort(key=lambda x: x[2])
-
-        def backtrack(start_index, current_combo, remaining):
+        def backtrack(
+            start_index: int, current_combo: list[TileMove], remaining: int
+        ) -> None:
             if remaining == 0:
                 results.append(list(current_combo))
                 return
 
-            for i in range(start_index, len(items)):
-                arr_idx, _, val = items[i]
-
-                # Since items are sorted by value, no subsequent item will fit
-                if val > remaining:
+            for i in range(start_index, len(available_tiles)):
+                tile = available_tiles[i]
+                if tile.value > remaining:
                     break
 
-                # Appending (array_idx, val) to match your example output
-                current_combo.append((arr_idx, val))
-                backtrack(i + 1, current_combo, remaining - val)
+                current_combo.append(tile)
+                backtrack(i + 1, current_combo, remaining - tile.value)
                 current_combo.pop()
 
         backtrack(0, [], target)
         return results
+
 
 if __name__ == "__main__":
     game = DoubleShutter()
