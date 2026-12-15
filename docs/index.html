@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Double Shutter</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Double Shutter</h1>
+    <p id="status" aria-live="polite"></p>
+
+    <div id="board" role="group" aria-label="Game board"></div>
+
+    <div id="dice" aria-live="polite"></div>
+    <p id="hint" aria-live="polite"></p>
+
+    <div class="buttons">
+      <button id="roll" class="action">Roll</button>
+      <button id="new">New game</button>
+      <button id="rules-btn">Rules</button>
+    </div>
+
+    <dialog id="rules">
+      <h2>How to play</h2>
+      <ul>
+        <li>Press <b>Roll</b>. You roll two dice, or one die when the visible tiles add up to 6 or less.</li>
+        <li>Click tiles that add up to your roll. The move happens as soon as your selection matches.</li>
+        <li>Shutting a bottom tile reveals the top tile in its column.</li>
+        <li>Shut every tile to win. If no combination matches your roll, the game ends.</li>
+        <li><b>Score:</b> remaining visible tiles joined left to right into one number
+            (2, 5 and 9 left = 259). Lower is better; 0 shuts the box.</li>
+      </ul>
+      <form method="dialog"><button>Got it</button></form>
+    </dialog>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

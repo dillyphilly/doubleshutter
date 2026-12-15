@@ -4,7 +4,19 @@
 [Double Shutter](https://blueorangegames.com/games/doubleshutter), a two-row take on
 [Shut the Box](https://en.wikipedia.org/wiki/Shut_the_box).
 
-## Setup
+## Play in the browser
+
+The web version lives in `docs/` (plain HTML/CSS/JS, no build step). To try it locally:
+
+```bash
+python3 -m http.server 8000 --directory docs
+```
+
+Then open http://localhost:8000. To share it, publish the `docs/` folder on any static host
+(GitHub Pages: Settings → Pages → deploy from branch `main`, folder `/docs`; Netlify or
+Vercel: set the publish directory to `docs`).
+
+## Desktop version (Qt)
 
 Requires Python 3.12+.
 
@@ -36,6 +48,7 @@ python3 -m venv .venv
 | --- | --- |
 | `run.py` | Qt GUI (PySide6) and entry point |
 | `game.py` | Game engine: rules, dice, move search and scoring, with no UI code |
+| `docs/` | Web version: `index.html`, `style.css`, `app.js` (UI), `game.js` (engine port of `game.py`) |
 
 ## Note
 
