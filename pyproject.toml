@@ -11,6 +11,6 @@ authors = [
     { name = "dillyphilly", email = "dphillips072402@gmail.com" }
 ]
 dependencies = [
-    "questionary",
+    "PySide6-Essentials",
     "ruff",
 ]
