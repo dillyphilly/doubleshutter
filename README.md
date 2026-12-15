@@ -4,7 +4,12 @@
 [Double Shutter](https://blueorangegames.com/games/doubleshutter), a two-row take on
 [Shut the Box](https://en.wikipedia.org/wiki/Shut_the_box).
 
-## Play in the browser
+## Play in GitHub Pages
+
+The web app is live!\
+https://dillyphilly.github.io/doubleshutter/
+
+## Play in your local browser
 
 The web version lives in `docs/` (plain HTML/CSS/JS, no build step). To try it locally:
 
@@ -16,7 +21,7 @@ Then open http://localhost:8000. To share it, publish the `docs/` folder on any 
 (GitHub Pages: Settings → Pages → deploy from branch `main`, folder `/docs`; Netlify or
 Vercel: set the publish directory to `docs`).
 
-## Desktop version (Qt)
+## Play the Desktop version (Qt)
 
 Requires Python 3.12+.
 
