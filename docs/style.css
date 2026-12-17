@@ -49,7 +49,6 @@ main {
 }
 .tile:active:not(:disabled) { transform: scale(0.93); }
 .tile.open:hover:not(:disabled) { background: var(--tile-hover); }
-.tile.revealed { background: var(--revealed); }
 .tile.selected {
   background: var(--accent); color: var(--bg);
   outline: 3px solid #fff; outline-offset: -3px; transform: translateY(-6px);
@@ -58,30 +57,27 @@ main {
 .tile.shut { background: var(--shut); border: 1px dashed #2c3345; cursor: default; }
 .tile.hidden { background: transparent; border: 0; pointer-events: none; }
 .tile:disabled { cursor: default; }
-.tile.open:disabled, .tile.revealed:disabled { color: #fff; }
+.tile.open:disabled { color: #fff; }
 
+[hidden] { display: none !important; }
+
+/* One fixed-height slot holds either the Roll button or the roll result. */
+#slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; }
 #dice {
-  font-size: clamp(48px, 12vw, 72px); height: clamp(64px, 15vw, 90px); line-height: clamp(64px, 15vw, 90px);
-  letter-spacing: 0.1em; margin-top: 16px;
+  height: 100%; line-height: var(--slot-h);
+  font-size: clamp(48px, 12vw, 72px); letter-spacing: 0.1em;
 }
 #hint { height: 1.4em; margin: 4px 0 12px; }
-
-footer {
-  position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%);
-  padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px);
-  max-width: 760px; width: 100%; margin: 0 auto;
-}
 
 button {
   font: inherit; border: 0; border-radius: 8px; padding: 10px 16px;
   background: var(--tile); color: #fff; cursor: pointer;
 }
 button.action {
-  width: 100%; height: 56px; font-size: 1.15rem; font-weight: bold;
+  width: 100%; height: 100%; font-size: 1.3rem; font-weight: bold;
   background: var(--green); border-radius: 14px;
 }
 button.action:active:not(:disabled) { transform: scale(0.98); }
-button.action:disabled { background: #2a3040; color: #aeb7cb; cursor: default; }
 button.primary { background: var(--green); font-weight: bold; }
 
 dialog {

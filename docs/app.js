@@ -81,7 +81,7 @@ function render() {
       if (value) {
         btn.textContent = value;
         const tile = { row, index: col, value };
-        state = row === 1 ? "revealed" : "open";
+        state = "open";
         if (selected.has(tileKey(tile))) state = "selected";
         else if (game.awaitingMove && !canExtend([...selection, tile]) && !canExtend([tile])) state = "blocked";
         btn.disabled = !game.awaitingMove || state === "blocked";
@@ -99,12 +99,15 @@ function render() {
     }
   }
 
-  $("dice").textContent = game.dice.map((d) => DIE_FACES[d - 1]).join(" ");
+  const faces = game.dice.map((d) => DIE_FACES[d - 1]).join(" ");
+  const picked = selection.reduce((s, t) => s + t.value, 0);
+  $("dice").textContent = faces;
 
   if (game.awaitingMove) {
-    $("hint").textContent = `Tap tiles that add up to ${game.currentRoll}`;
+    $("hint").textContent =
+      `Tap tiles that add up to ${game.currentRoll}` + (picked ? ` (selected ${picked})` : "");
   } else if (game.isOver && game.dice.length) {
-    $("hint").textContent = `You rolled ${game.currentRoll} and no tiles add up to it.`;
+    $("hint").textContent = `You rolled ${faces} (${game.currentRoll}) and no tiles add up to it.`;
   } else {
     $("hint").textContent = "";
   }
@@ -113,18 +116,15 @@ function render() {
     ? game.won ? "🥇 You shut the box!!" : `Game over — you scored ${game.finalScore.toLocaleString()}`
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}  ·  Score if stuck: ${game.score().toLocaleString()}`;
 
+  // The Roll button and the dice swap: the button is hidden while a move is pending.
   const rollBtn = $("roll");
+  rollBtn.hidden = game.awaitingMove;
+  $("dice").hidden = !game.awaitingMove;
   if (game.isOver) {
     rollBtn.textContent = "Play again";
-    rollBtn.disabled = false;
-  } else if (game.awaitingMove) {
-    const picked = selection.reduce((s, t) => s + t.value, 0);
-    rollBtn.textContent = `Rolled ${game.currentRoll} · selected ${picked} of ${game.currentRoll}`;
-    rollBtn.disabled = true;
   } else {
     const n = game.diceToRoll;
     rollBtn.textContent = `Roll ${n} ${n > 1 ? "dice" : "die"}`;
-    rollBtn.disabled = false;
   }
 }
 
