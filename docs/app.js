@@ -61,6 +61,7 @@ function roll() {
 function newGame() {
   game = new DoubleShutter();
   selection = [];
+  shownRoll = null;
   render();
 }
 
@@ -101,7 +102,6 @@ function render() {
 
   const faces = game.dice.map((d) => DIE_FACES[d - 1]).join(" ");
   const picked = selection.reduce((s, t) => s + t.value, 0);
-  $("dice").textContent = faces;
 
   if (game.awaitingMove) {
     $("hint").textContent =
@@ -116,16 +116,44 @@ function render() {
     ? game.won ? "🥇 You shut the box!!" : `Game over — you scored ${game.finalScore.toLocaleString()}`
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}  ·  Score if stuck: ${game.score().toLocaleString()}`;
 
-  // The Roll button and the dice swap: the button is hidden while a move is pending.
+  // One persistent button: it shows the label when idle and the dice, muted and
+  // inert, while a move is pending. The shape never leaves the page.
   const rollBtn = $("roll");
-  rollBtn.hidden = game.awaitingMove;
-  $("dice").hidden = !game.awaitingMove;
-  if (game.isOver) {
-    rollBtn.textContent = "Play again";
-  } else {
-    const n = game.diceToRoll;
-    rollBtn.textContent = `Roll ${n} ${n > 1 ? "dice" : "die"}`;
-  }
+  const label = game.isOver
+    ? "Play again"
+    : `Roll ${game.diceToRoll} ${game.diceToRoll > 1 ? "dice" : "die"}`;
+  rollBtn.querySelector(".label").textContent = label;
+  rollBtn.dataset.state = game.awaitingMove ? "result" : "idle";
+  rollBtn.disabled = game.awaitingMove;
+  rollBtn.setAttribute("aria-label", game.awaitingMove ? `Rolled ${game.currentRoll}` : label);
+
+  // Build (and animate) the dice only when a new roll appears, not on every tap.
+  const rollKey = game.awaitingMove ? `${game.turnCount}:${game.dice.join(",")}` : null;
+  if (rollKey && rollKey !== shownRoll) showDice(game.dice);
+  if (rollKey) shownRoll = rollKey;
+}
+
+let shownRoll = null;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Show the real faces right away, with a small, quick settle animation.
+function showDice(values) {
+  const box = rollBtn_faces();
+  box.replaceChildren(...values.map((v) => {
+    const die = document.createElement("span");
+    die.className = "die";
+    die.textContent = DIE_FACES[v - 1];
+    return die;
+  }));
+  if (reducedMotion.matches) return;
+
+  box.classList.remove("rolling");
+  void box.offsetWidth; // restart the CSS animation
+  box.classList.add("rolling");
+}
+
+function rollBtn_faces() {
+  return $("roll").querySelector(".faces");
 }
 
 $("roll").addEventListener("click", roll);

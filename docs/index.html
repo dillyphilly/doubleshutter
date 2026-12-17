@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
@@ -17,10 +17,12 @@
     <p id="status" aria-live="polite"></p>
     <div id="play">
       <div id="board" role="group" aria-label="Game board"></div>
-      <!-- Roll button and roll result share one slot and swap places. -->
+      <!-- One persistent button: the label fades out and the dice roll in, in place. -->
       <div id="slot">
-        <button id="roll" class="action">Roll</button>
-        <div id="dice" aria-live="polite" hidden></div>
+        <button id="roll" class="action" data-state="idle">
+          <span class="label">Roll</span>
+          <span class="faces" aria-hidden="true"></span>
+        </button>
       </div>
       <p id="hint" aria-live="polite"></p>
     </div>
@@ -48,6 +50,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

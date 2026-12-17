@@ -61,12 +61,8 @@ main {
 
 [hidden] { display: none !important; }
 
-/* One fixed-height slot holds either the Roll button or the roll result. */
+/* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; }
-#dice {
-  height: 100%; line-height: var(--slot-h);
-  font-size: clamp(48px, 12vw, 72px); letter-spacing: 0.1em;
-}
 #hint { height: 1.4em; margin: 4px 0 12px; }
 
 button {
@@ -77,7 +73,33 @@ button.action {
   width: 100%; height: 100%; font-size: 1.3rem; font-weight: bold;
   background: var(--green); border-radius: 14px;
 }
+button.action {
+  position: relative; transition: background 0.25s, transform 0.08s;
+}
+button.action .label, button.action .faces {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  transition: opacity 0.2s;
+}
+button.action .faces {
+  opacity: 0; gap: 0.2em; line-height: 1; color: var(--fg);
+  font-size: clamp(44px, 11vw, 64px);
+}
+/* While a move is pending: muted, inert, showing the dice. */
+button.action[data-state="result"] { background: #2a3040; cursor: default; color: var(--fg); }
+button.action[data-state="result"] .label { opacity: 0; }
+button.action[data-state="result"] .faces { opacity: 1; }
 button.action:active:not(:disabled) { transform: scale(0.98); }
+
+.die { display: inline-block; }
+.rolling .die { animation: tumble 0.25s ease-out both; }
+.rolling .die:nth-child(2) { animation-delay: 0.04s; }
+@keyframes tumble {
+  0%   { transform: translateY(-6px) rotate(-40deg) scale(0.8); opacity: 0; }
+  100% { transform: translateY(0) rotate(0) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.action, button.action .label, button.action .faces { transition: none; }
+}
 button.primary { background: var(--green); font-weight: bold; }
 
 dialog {
