@@ -29,14 +29,16 @@ main {
   flex: 1; display: flex; flex-direction: column; justify-content: flex-start;
   max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 8px 0; text-align: center;
 }
-#status { height: 1.4em; margin: 0; font-size: 1.05rem; }
-
-/* Board, dice and hint sit together in the vertical middle of the free space.
-   Every child has a fixed height, so the group never moves. */
+/* Status, board, Roll button and hint sit together in the vertical middle of the
+   free space. Every child has a fixed height, so the group never moves. Revealed
+   back-row tiles sit right under the status, so it gets a roomier gap than the hint. */
 #play {
+  --gap: 6px;
+  --status-gap: 16px;
   flex: 1; display: flex; flex-direction: column; justify-content: center;
   padding-bottom: 24px;
 }
+#status { height: 1.4em; margin: 0 0 var(--status-gap); font-size: 1rem; }
 
 /* Two rows of nine; the top row only shows tiles revealed by a shut bottom tile. */
 #board { display: grid; gap: 6px; }
@@ -63,7 +65,7 @@ main {
 
 /* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; }
-#hint { height: 1.4em; margin: 4px 0 12px; }
+#hint { height: 1.4em; margin: var(--gap) 0 0; }
 
 button {
   font: inherit; border: 0; border-radius: 8px; padding: 10px 16px;
