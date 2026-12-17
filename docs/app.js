@@ -1,4 +1,4 @@
-import { DoubleShutter } from "./game.js";
+import { DoubleShutter } from "./game.js?v=2";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
