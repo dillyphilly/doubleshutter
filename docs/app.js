@@ -7,7 +7,7 @@ const tileKey = (t) => `${t.row}:${t.index}`;
 let game = new DoubleShutter();
 let selection = [];
 
-// Build the 2x9 grid once: top row first.
+// Build the board once: top row first, then bottom row.
 const buttons = [[], []];
 for (const row of [1, 0]) {
   const rowEl = document.createElement("div");
@@ -34,6 +34,7 @@ function canExtend(tiles) {
 function onTile(row, index) {
   if (!game.awaitingMove) return;
   const value = game.visibleBoard()[row][index];
+  if (!value) return;
   const tile = { row, index, value };
   const existing = selection.findIndex((t) => tileKey(t) === tileKey(tile));
 
@@ -63,6 +64,11 @@ function newGame() {
   render();
 }
 
+function requestNewGame() {
+  if (game.turnCount > 0 && !game.isOver) $("confirm-new").showModal();
+  else newGame();
+}
+
 function render() {
   const visible = game.visibleBoard();
   const selected = new Set(selection.map(tileKey));
@@ -75,15 +81,19 @@ function render() {
       if (value) {
         btn.textContent = value;
         const tile = { row, index: col, value };
+        state = row === 1 ? "revealed" : "open";
         if (selected.has(tileKey(tile))) state = "selected";
         else if (game.awaitingMove && !canExtend([...selection, tile]) && !canExtend([tile])) state = "blocked";
-        else state = "open";
         btn.disabled = !game.awaitingMove || state === "blocked";
+        btn.setAttribute("aria-label", `Tile ${value}`);
       } else {
         btn.textContent = "";
         btn.disabled = true;
-        // A top tile still under its bottom tile is simply absent.
-        state = game.board[row][col] === 0 || row === 0 ? "shut" : "hidden";
+        // A top tile still waiting under its bottom tile is simply absent.
+        const shut = game.board[row][col] === 0 || row === 0;
+        state = shut ? "shut" : "hidden";
+        btn.setAttribute("aria-label", shut ? "Shut" : "");
+        btn.setAttribute("aria-hidden", shut ? "false" : "true");
       }
       btn.className = `tile ${state}`;
     }
@@ -91,29 +101,46 @@ function render() {
 
   $("dice").textContent = game.dice.map((d) => DIE_FACES[d - 1]).join(" ");
 
-  if (game.dice.length && !game.isOver) {
-    const picked = selection.reduce((s, t) => s + t.value, 0);
-    $("hint").textContent =
-      `Rolled ${game.currentRoll} — pick tiles that add up to ${game.currentRoll}` +
-      (picked ? ` (selected ${picked})` : "");
-  } else if (game.isOver) {
-    $("hint").textContent = game.dice.length
-      ? `You rolled ${game.currentRoll} and no tiles add up to it.`
-      : "";
+  if (game.awaitingMove) {
+    $("hint").textContent = `Tap tiles that add up to ${game.currentRoll}`;
+  } else if (game.isOver && game.dice.length) {
+    $("hint").textContent = `You rolled ${game.currentRoll} and no tiles add up to it.`;
   } else {
-    const n = game.diceToRoll;
-    $("hint").textContent = `Roll ${n} ${n > 1 ? "dice" : "die"}.`;
+    $("hint").textContent = "";
   }
 
   $("status").textContent = game.isOver
     ? game.won ? "🥇 You shut the box!!" : `Game over — you scored ${game.finalScore.toLocaleString()}`
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}  ·  Score if stuck: ${game.score().toLocaleString()}`;
 
-  $("roll").textContent = game.isOver ? "Play again" : "Roll";
-  $("roll").disabled = !game.isOver && game.dice.length > 0;
+  const rollBtn = $("roll");
+  if (game.isOver) {
+    rollBtn.textContent = "Play again";
+    rollBtn.disabled = false;
+  } else if (game.awaitingMove) {
+    const picked = selection.reduce((s, t) => s + t.value, 0);
+    rollBtn.textContent = `Rolled ${game.currentRoll} · selected ${picked} of ${game.currentRoll}`;
+    rollBtn.disabled = true;
+  } else {
+    const n = game.diceToRoll;
+    rollBtn.textContent = `Roll ${n} ${n > 1 ? "dice" : "die"}`;
+    rollBtn.disabled = false;
+  }
 }
 
 $("roll").addEventListener("click", roll);
-$("new").addEventListener("click", newGame);
+$("new").addEventListener("click", requestNewGame);
+$("confirm-new").addEventListener("close", () => {
+  if ($("confirm-new").returnValue === "ok") newGame();
+});
 $("rules-btn").addEventListener("click", () => $("rules").showModal());
+
+// Show the rules automatically on a first visit.
+try {
+  if (!localStorage.getItem("ds-seen-rules")) {
+    localStorage.setItem("ds-seen-rules", "1");
+    $("rules").showModal();
+  }
+} catch { /* storage unavailable: skip the auto-open */ }
+
 render();
