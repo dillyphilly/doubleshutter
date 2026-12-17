@@ -22,7 +22,12 @@ h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
   width: 44px; height: 44px; padding: 0; border-radius: 50%;
   background: transparent; color: var(--muted); font-size: 1.4rem;
 }
-.icon:hover { color: var(--fg); background: #2a3040; }
+/* Hover only where a real pointer exists; iOS keeps :hover "stuck" after a tap. */
+@media (hover: hover) {
+  .icon:hover { color: var(--fg); background: #2a3040; }
+}
+/* Touch feedback that clears the moment the finger lifts. */
+.icon:active { color: var(--fg); background: #2a3040; }
 
 /* Top-aligned with fixed-height rows below, so nothing moves when dice or hints appear. */
 main {
@@ -50,7 +55,9 @@ main {
   transition: transform 0.08s, background 0.12s;
 }
 .tile:active:not(:disabled) { transform: scale(0.93); }
-.tile.open:hover:not(:disabled) { background: var(--tile-hover); }
+@media (hover: hover) {
+  .tile.open:hover:not(:disabled) { background: var(--tile-hover); }
+}
 .tile.selected {
   background: var(--accent); color: var(--bg);
   outline: 3px solid #fff; outline-offset: -3px; transform: translateY(-6px);
