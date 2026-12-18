@@ -172,7 +172,9 @@ function rollBtn_faces() {
 
 // ---- Win chance sparkline -------------------------------------------------
 const SVGNS = "http://www.w3.org/2000/svg";
-const WP_STEP = 30;     // horizontal px between events
+const WP_BASE_STEP = 30; // horizontal px between events at phone-portrait width
+let WP_STEP = WP_BASE_STEP;
+let wpScale = 1;        // grows with the chart width (landscape, tablets)
 const WP_PAD = 6;       // vertical padding inside the chart
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
 let scrubIndex = null;  // index being inspected, or null for "latest"
@@ -216,8 +218,14 @@ function setEventLabel(e) {
 function drawWinProb(animate) {
   const chart = $("wp-chart");
   const svg = $("wp-svg");
-  const w = chart.clientWidth, h = chart.clientHeight;
-  if (!w || !h) return;
+  const w = chart.clientWidth;
+  if (!w) return;
+  // Scale the whole component with its width, like the board tiles do.
+  wpScale = Math.min(2, Math.max(1, w / 420));
+  WP_STEP = WP_BASE_STEP * wpScale;
+  $("winprob").style.setProperty("--k", wpScale.toFixed(3));
+  const h = chart.clientHeight;
+  if (!h) return;
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.replaceChildren();
 
@@ -252,18 +260,18 @@ function drawWinProb(animate) {
   // Rolls are hollow dots, completed moves are filled. Every point is a tappable node.
   for (let i = first; i < last; i++) {
     slide.append(svgEl("circle", {
-      class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5,
+      class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5 * wpScale,
     }));
   }
   const headClass = game.isOver ? (game.won ? "win" : "lose") : "";
   const headKind = history[last].kind === "roll" ? "roll" : "";
-  slide.append(svgEl("circle", { class: `head ${headKind} ${headClass}`, cx: x(last), cy: y(history[last].p), r: 5 }));
+  slide.append(svgEl("circle", { class: `head ${headKind} ${headClass}`, cx: x(last), cy: y(history[last].p), r: 5 * wpScale }));
   svg.append(slide);
 
   if (scrubIndex !== null) {
     const i = scrubIndex;
     svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: 0, y2: h }));
-    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""}`, cx: x(i), cy: y(history[i].p), r: 4 }));
+    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
   }
 
   // Slide the whole line left by one step when a new event lands at the center.
@@ -326,8 +334,32 @@ function endScrub() {
   drawWinProb(false);
 }
 
+// Glide the graph so the pinned point sits at the center.
+let panAnim = null;
+function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; }
+function panTo(target) {
+  cancelPanAnim();
+  target = clampPan(target);
+  if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(false); return; }
+  const from = panX, t0 = performance.now(), dur = 260;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / dur);
+    panX = from + (target - from) * (1 - (1 - t) ** 3);
+    drawWinProb(false);
+    panAnim = t < 1 ? requestAnimationFrame(step) : null;
+  };
+  panAnim = requestAnimationFrame(step);
+}
+
+// Scrolling away from a pinned point deselects it.
+function unpin() {
+  if (!pinned) return;
+  pinned = false; scrubIndex = null;
+}
+
 // A new event always snaps back to the latest value and clears any selection.
 function resetWinProbView() {
+  cancelPanAnim();
   const wasPanned = panX !== 0;
   scrubIndex = null; pinned = false; panX = 0;
   return wasPanned;
@@ -338,12 +370,13 @@ const chartEl = $("wp-chart");
 let drag = null;
 chartEl.addEventListener("pointerdown", (e) => {
   chartEl.setPointerCapture(e.pointerId);
+  cancelPanAnim();
   drag = { x: e.clientX, pan: panX, moved: false };
 });
 chartEl.addEventListener("pointermove", (e) => {
   if (drag) {
     const dx = e.clientX - drag.x;
-    if (!drag.moved && Math.abs(dx) > 6) drag.moved = true;
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unpin(); }
     if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(false); }
   } else if (e.pointerType === "mouse" && !pinned) {
     selectIndex(indexAt(e.clientX), false); // hover preview, mouse only
@@ -352,7 +385,9 @@ chartEl.addEventListener("pointermove", (e) => {
 chartEl.addEventListener("pointerup", (e) => {
   if (drag && !drag.moved) {
     const i = indexAt(e.clientX);
-    selectIndex(i, !(pinned && scrubIndex === i)); // tapping the pinned point again unpins it
+    const pin = !(pinned && scrubIndex === i); // tapping the pinned point again unpins it
+    selectIndex(i, pin);
+    if (pin && i !== history.length - 1) panTo((history.length - 1 - i) * WP_STEP);
   }
   drag = null;
 });
@@ -361,6 +396,8 @@ chartEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" 
 chartEl.addEventListener("wheel", (e) => {
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // let vertical scrolling through
   e.preventDefault();
+  cancelPanAnim();
+  unpin();
   panX = clampPan(panX - e.deltaX);
   drawWinProb(false);
 }, { passive: false });

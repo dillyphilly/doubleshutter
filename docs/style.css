@@ -120,10 +120,11 @@ dialog button { min-height: 44px; }
 .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* ---- Win chance sparkline ---- */
-#winprob { --wp-h: 48px; margin: 14px auto 0; width: 100%; max-width: 420px; }
+/* --k (set from JS) is the scale factor: 1 on a portrait phone, up to 2 on wide screens. */
+#winprob { --k: 1; --wp-h: calc(48px * var(--k)); margin: 14px auto 0; width: 100%; }
 .wp-label {
-  display: flex; align-items: center; justify-content: center; gap: 6px; height: 1.5rem;
-  color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: calc(1.5rem * var(--k));
+  color: var(--muted); font-size: calc(0.8rem * var(--k)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
 }
 #wp-chart {
   position: relative; height: var(--wp-h); margin-top: 2px; touch-action: none; cursor: grab;
@@ -132,31 +133,31 @@ dialog button { min-height: 44px; }
 }
 #wp-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 #wp-svg .area { fill: var(--accent); fill-opacity: 0.15; }
-#wp-svg .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#wp-svg .line { fill: none; stroke: var(--accent); stroke-width: calc(2.5px * var(--k)); stroke-linejoin: round; stroke-linecap: round; }
 #wp-svg .base { stroke: #3b4a6b; stroke-width: 1; }
 #wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
-#wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+#wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .pt.shut { fill: var(--accent); }
-#wp-svg .head { fill: var(--accent); stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 5px var(--accent)); }
+#wp-svg .head { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); filter: drop-shadow(0 0 5px var(--accent)); }
 /* A roll is always an open dot, even while it is the newest point. */
 #wp-svg .head.roll { fill: var(--bg); }
 #wp-svg .head.win { fill: #4fd08a; stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
 #wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
 #wp-svg .head.lose:not(.roll) { fill: #e0645c; }
-#wp-svg .cursor { stroke: var(--fg); stroke-width: 2; }
-#wp-svg .cursor-dot { fill: var(--fg); stroke: var(--fg); stroke-width: 2; }
+#wp-svg .cursor { stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
+#wp-svg .cursor-dot { fill: var(--fg); stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot.roll { fill: var(--bg); }
 #wp-svg .slide { transition: transform 0.28s ease-out; }
 /* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
-.wp-value { position: relative; display: flex; justify-content: center; margin-top: 8px; }
+.wp-value { --fs: calc(1rem * var(--k)); position: relative; display: flex; justify-content: center; margin-top: calc(8px * var(--k)); }
 #wp-num {
-  width: 5.4rem; padding: 2px 0; border-radius: 999px; background: #2a3040;
-  font-size: 1.2rem; font-weight: 700; line-height: 1.3; text-align: center;
+  width: calc(var(--fs) * 5.4); padding: calc(var(--fs) * 0.12) 0; border-radius: 999px; background: #2a3040;
+  font-size: calc(var(--fs) * 1.2); font-weight: 700; line-height: 1.3; text-align: center;
   font-variant-numeric: tabular-nums;
 }
 #wp-delta {
-  position: absolute; left: calc(50% + 2.7rem + 8px); top: 50%; transform: translateY(-50%);
-  font-size: 0.9rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
+  position: absolute; left: calc(50% + var(--fs) * 2.7 + 8px * var(--k)); top: 50%; transform: translateY(-50%);
+  font-size: calc(var(--fs) * 0.9); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 #wp-delta.up { color: #4fd08a; }
 #wp-delta.down { color: #e0645c; }
@@ -164,7 +165,7 @@ dialog button { min-height: 44px; }
 /* Mini tiles in the scrub label: bottom row blue, revealed top row purple. */
 .mini {
   display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 5px; border-radius: 4px;
-  color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1.5; text-align: center;
+  color: #fff; font-size: calc(0.8rem * var(--k)); font-weight: 700; line-height: 1.5; text-align: center;
   letter-spacing: 0; text-transform: none; vertical-align: middle;
 }
 .mini.bottom { background: var(--tile); }

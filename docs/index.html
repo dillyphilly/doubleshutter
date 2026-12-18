@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header>
@@ -28,7 +28,7 @@
       <!-- Win chance with best play: big number, history sparkline, scrub to inspect. -->
       <section id="winprob" aria-label="Win chance">
         <div class="wp-label">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 12 5.5 7.5 8.5 10 14.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 16 16" style="width:calc(14px * var(--k));height:calc(14px * var(--k))" aria-hidden="true"><path d="M1.5 12 5.5 7.5 8.5 10 14.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span id="wp-label-text">Win chance</span>
         </div>
         <div id="wp-chart"><svg id="wp-svg" role="img"></svg></div>
@@ -60,6 +60,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=15"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>
