@@ -1,4 +1,4 @@
-import { DoubleShutter } from "./game.js?v=2";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=3";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -6,6 +6,8 @@ const tileKey = (t) => `${t.row}:${t.index}`;
 
 let game = new DoubleShutter();
 let selection = [];
+// Win chance after every event: the start, each roll, and each completed move.
+let history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
 
 // Build the board once: top row first, then bottom row.
 const buttons = [[], []];
@@ -46,8 +48,10 @@ function onTile(row, index) {
   if (selection.reduce((s, t) => s + t.value, 0) === game.currentRoll) {
     game.shut(selection);
     selection = [];
+    record("shut");
   }
   render();
+drawWinProb(false);
 }
 
 function roll() {
@@ -55,19 +59,31 @@ function roll() {
   if (game.dice.length) return;
   selection = [];
   game.roll();
+  record("roll");
   render();
+drawWinProb(false);
 }
 
 function newGame() {
   game = new DoubleShutter();
   selection = [];
   shownRoll = null;
+  history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
+  scrubIndex = null;
+  drawWinProb(false);
   render();
+drawWinProb(false);
 }
 
 function requestNewGame() {
   if (game.turnCount > 0 && !game.isOver) $("confirm-new").showModal();
   else newGame();
+}
+
+function record(kind) {
+  const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
+  history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null });
+  drawWinProb(true);
 }
 
 function render() {
@@ -156,6 +172,141 @@ function rollBtn_faces() {
   return $("roll").querySelector(".faces");
 }
 
+// ---- Win chance sparkline -------------------------------------------------
+const SVGNS = "http://www.w3.org/2000/svg";
+const WP_STEP = 30;     // horizontal px between events
+const WP_PAD = 6;       // vertical padding inside the chart
+const WP_MAX_POINTS = 40;
+const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
+let scrubIndex = null;  // index being inspected, or null for "latest"
+
+const svgEl = (name, attrs = {}) => {
+  const el = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+
+function fmtPct(p) {
+  if (p >= 1) return "100%";
+  if (p <= 0) return "0%";
+  const r = Math.round(p * 100);
+  return r < 1 ? "<1%" : r > 99 ? ">99%" : `${r}%`;
+}
+
+function eventLabel(e) {
+  if (e.kind === "start") return "Start";
+  return e.kind === "roll" ? `Turn ${e.turn} · Rolled ${e.roll}` : `Turn ${e.turn} · After move`;
+}
+
+function drawWinProb(animate) {
+  const chart = $("wp-chart");
+  const svg = $("wp-svg");
+  const w = chart.clientWidth, h = chart.clientHeight;
+  if (!w || !h) return;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.replaceChildren();
+
+  const cx = w / 2;
+  const last = history.length - 1;
+  const first = Math.max(0, last - WP_MAX_POINTS + 1);
+  const x = (i) => cx + (i - last) * WP_STEP;
+  // Zoom the y-axis to the visible data so small swings are easy to see.
+  const shown = history.slice(first).map((e) => e.p);
+  let lo = Math.min(...shown), hi = Math.max(...shown);
+  const span = Math.max(hi - lo, WP_MIN_SPAN);
+  const mid = (hi + lo) / 2;
+  lo = mid - span / 2; hi = mid + span / 2;
+  const y = (p) => WP_PAD + (1 - (p - lo) / (hi - lo)) * (h - 2 * WP_PAD);
+
+  svg.append(svgEl("line", { class: "future", x1: cx, x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
+
+  const slide = svgEl("g", { class: "slide" });
+  const pts = [];
+  for (let i = first; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
+  if (pts.length > 1) {
+    const bottom = h - WP_PAD / 2;
+    slide.append(svgEl("path", {
+      class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(first)},${bottom} Z`,
+    }));
+    slide.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
+  }
+  // Rolls are hollow dots, completed moves are filled; shown for the latest few events.
+  for (let i = Math.max(first, last - 3); i < last; i++) {
+    slide.append(svgEl("circle", {
+      class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5,
+    }));
+  }
+  const headClass = game.isOver ? (game.won ? "win" : "lose") : "";
+  const headKind = history[last].kind === "roll" ? "roll" : "";
+  slide.append(svgEl("circle", { class: `head ${headKind} ${headClass}`, cx: x(last), cy: y(history[last].p), r: 5 }));
+  svg.append(slide);
+
+  if (scrubIndex !== null) {
+    const i = scrubIndex;
+    svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: 0, y2: h }));
+    svg.append(svgEl("circle", { class: "cursor-dot", cx: x(i), cy: y(history[i].p), r: 4 }));
+  }
+
+  // Slide the whole line left by one step when a new event lands at the center.
+  if (animate && scrubIndex === null && !reducedMotion.matches && last > 0) {
+    slide.style.transition = "none";
+    slide.style.transform = `translateX(${WP_STEP}px)`;
+    void slide.getBoundingClientRect();
+    slide.style.transition = "";
+    slide.style.transform = "translateX(0)";
+  }
+  updateWinProbText();
+}
+
+function updateWinProbText() {
+  const last = history.length - 1;
+  const i = scrubIndex ?? last;
+  const e = history[i];
+  const prev = i > 0 ? history[i - 1].p : null;
+  $("wp-num").textContent = fmtPct(e.p);
+
+  const delta = $("wp-delta");
+  let change = 0;
+  if (prev !== null) change = Math.round(e.p * 100) - Math.round(prev * 100);
+  delta.className = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  delta.textContent = prev === null ? "" : change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "– 0";
+  delta.hidden = prev === null;
+
+  $("wp-label-text").textContent =
+    scrubIndex !== null ? eventLabel(e) : game.isOver && i === last ? "Final" : "Win chance";
+  if (scrubIndex === null) {
+    $("wp-live").textContent = `Win chance ${fmtPct(e.p)}` +
+      (change ? `, ${change > 0 ? "up" : "down"} ${Math.abs(change)}` : "");
+  }
+}
+
+function scrubTo(clientX) {
+  const rect = $("wp-chart").getBoundingClientRect();
+  const last = history.length - 1;
+  const raw = last + Math.round((clientX - rect.left - rect.width / 2) / WP_STEP);
+  const i = Math.min(last, Math.max(Math.max(0, last - WP_MAX_POINTS + 1), raw));
+  const next = i === last ? null : i;
+  if (next === scrubIndex) return;
+  scrubIndex = next;
+  drawWinProb(false);
+}
+
+function endScrub() {
+  if (scrubIndex === null) return;
+  scrubIndex = null;
+  drawWinProb(false);
+}
+
+const chartEl = $("wp-chart");
+chartEl.addEventListener("pointerdown", (e) => { chartEl.setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+chartEl.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "mouse" || chartEl.hasPointerCapture(e.pointerId)) scrubTo(e.clientX);
+});
+chartEl.addEventListener("pointerup", endScrub);
+chartEl.addEventListener("pointercancel", endScrub);
+chartEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") endScrub(); });
+window.addEventListener("resize", () => drawWinProb(false));
+
 $("roll").addEventListener("click", roll);
 $("new").addEventListener("click", requestNewGame);
 $("confirm-new").addEventListener("close", () => {
@@ -172,3 +323,4 @@ try {
 } catch { /* storage unavailable: skip the auto-open */ }
 
 render();
+drawWinProb(false);

@@ -118,3 +118,47 @@ dialog {
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog button { min-height: 44px; }
 .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---- Win chance sparkline ---- */
+#winprob { --wp-h: 48px; margin: 14px auto 0; width: 100%; max-width: 420px; }
+.wp-label {
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 1.3em;
+  color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+#wp-chart {
+  position: relative; height: var(--wp-h); margin-top: 6px; touch-action: none; cursor: crosshair;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%);
+          mask-image: linear-gradient(to right, transparent 0, #000 35%);
+}
+#wp-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#wp-svg .area { fill: var(--accent); fill-opacity: 0.15; }
+#wp-svg .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
+#wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+#wp-svg .pt.shut { fill: var(--accent); }
+#wp-svg .head { fill: var(--accent); stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 5px var(--accent)); }
+/* A roll is always an open dot, even while it is the newest point. */
+#wp-svg .head.roll { fill: var(--bg); }
+#wp-svg .head.win { fill: #4fd08a; stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
+#wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
+#wp-svg .head.lose:not(.roll) { fill: #e0645c; }
+#wp-svg .cursor { stroke: var(--fg); stroke-width: 2; }
+#wp-svg .cursor-dot { fill: var(--fg); }
+#wp-svg .slide { transition: transform 0.28s ease-out; }
+/* The number sits in a chip centered under the head dot; the change chip hangs off its right edge. */
+.wp-value { position: relative; display: flex; justify-content: center; margin-top: 8px; }
+#wp-num {
+  min-width: 5.2rem; padding: 4px 16px; border-radius: 999px; background: #2a3040;
+  font-size: 1.6rem; font-weight: 700; line-height: 1.2; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#wp-delta {
+  position: absolute; left: calc(50% + 2.6rem + 8px); top: 50%; transform: translateY(-50%);
+  min-width: 3.4rem; padding: 3px 10px; border-radius: 999px; text-align: center;
+  font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#wp-delta.up { color: #4fd08a; background: rgba(79, 208, 138, 0.16); }
+#wp-delta.down { color: #e0645c; background: rgba(224, 100, 92, 0.16); }
+#wp-delta.flat { color: var(--muted); background: rgba(107, 118, 144, 0.16); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { #wp-svg .slide { transition: none; } }

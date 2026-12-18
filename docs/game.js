@@ -91,3 +91,75 @@ export class DoubleShutter {
     return results;
   }
 }
+
+// ---- Win probability (optimal play) ----------------------------------------
+// A position is nine columns, each in one of three states:
+//   0 = bottom tile still open, 1 = bottom shut (top tile showing), 2 = both shut.
+// That is 3^9 = 19,683 positions, so we memoize the whole game lazily.
+
+// How many ways each two-dice total can occur, out of 36 (index = total).
+const TWO_DICE_WAYS = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
+
+function columnStates(game) {
+  return Array.from({ length: BOARD_SIZE }, (_, i) =>
+    game.board[BOTTOM][i] > 0 ? 0 : game.board[TOP][i] > 0 ? 1 : 2);
+}
+
+function openTiles(states) {
+  const tiles = [];
+  states.forEach((s, col) => {
+    if (s === 0) tiles.push({ col, value: col + 1 });
+    else if (s === 1) tiles.push({ col, value: BOARD_SIZE - col });
+  });
+  return tiles.sort((a, b) => a.value - b.value);
+}
+
+const stateKey = (states) => states.reduce((k, s) => k * 3 + s, 0);
+const beforeRollMemo = new Map();
+
+// Best chance of shutting the box after rolling `roll` in this position (0 if stuck).
+function afterRoll(states, tiles, roll) {
+  let best = 0;
+  const next = [...states];
+  const walk = (start, remaining) => {
+    if (remaining === 0) { best = Math.max(best, beforeRoll(next)); return; }
+    for (let i = start; i < tiles.length; i++) {
+      if (tiles[i].value > remaining) break;
+      next[tiles[i].col] += 1;
+      walk(i + 1, remaining - tiles[i].value);
+      next[tiles[i].col] -= 1;
+    }
+  };
+  walk(0, roll);
+  return best;
+}
+
+// Chance of shutting the box from this position, before the next roll.
+function beforeRoll(states) {
+  const key = stateKey(states);
+  if (beforeRollMemo.has(key)) return beforeRollMemo.get(key);
+  const tiles = openTiles(states);
+  let p = 1; // nothing left to shut
+  if (tiles.length) {
+    const sum = tiles.reduce((a, t) => a + t.value, 0);
+    p = 0;
+    if (sum > SINGLE_DIE_THRESHOLD) {
+      for (let r = 2; r <= 12; r++) p += (TWO_DICE_WAYS[r] / 36) * afterRoll(states, tiles, r);
+    } else {
+      for (let r = 1; r <= 6; r++) p += afterRoll(states, tiles, r) / 6;
+    }
+  }
+  beforeRollMemo.set(key, p);
+  return p;
+}
+
+/** Chance of shutting the box with best play, before the next roll. */
+export function winChanceBefore(game) {
+  return beforeRoll(columnStates(game));
+}
+
+/** Chance of shutting the box with best play, now that the current roll is known. */
+export function winChanceAfterRoll(game) {
+  const states = columnStates(game);
+  return afterRoll(states, openTiles(states), game.currentRoll);
+}
