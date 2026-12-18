@@ -46,9 +46,10 @@ function onTile(row, index) {
   else return;
 
   if (selection.reduce((s, t) => s + t.value, 0) === game.currentRoll) {
+    const shut = selection.map((t) => ({ row: t.row, value: t.value }));
     game.shut(selection);
     selection = [];
-    record("shut");
+    record("shut", shut);
   }
   render();
 drawWinProb(false);
@@ -80,9 +81,9 @@ function requestNewGame() {
   else newGame();
 }
 
-function record(kind) {
+function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
-  history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null });
+  history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles });
   drawWinProb(true);
 }
 
@@ -186,16 +187,32 @@ const svgEl = (name, attrs = {}) => {
   return el;
 };
 
+// Win chance in tenths of a percent, so deltas never pick up float noise.
+const tenths = (p) => Math.round(p * 1000);
+
 function fmtPct(p) {
   if (p >= 1) return "100%";
   if (p <= 0) return "0%";
-  const r = Math.round(p * 100);
-  return r < 1 ? "<1%" : r > 99 ? ">99%" : `${r}%`;
+  const t = tenths(p);
+  return t < 1 ? "<0.1%" : t > 999 ? ">99.9%" : `${(t / 10).toFixed(1)}%`;
 }
 
-function eventLabel(e) {
-  if (e.kind === "start") return "Start";
-  return e.kind === "roll" ? `Turn ${e.turn} · Rolled ${e.roll}` : `Turn ${e.turn} · After move`;
+// Scrub label: plain text for start/roll; for a move, mini tiles show what was shut.
+// Bottom-row tiles use the board's tile color, top-row (revealed) tiles are purple.
+function setEventLabel(e) {
+  const label = $("wp-label-text");
+  if (e.kind === "start") { label.textContent = "Start"; return; }
+  if (e.kind === "roll") { label.textContent = `Turn ${e.turn} · Rolled ${e.roll}`; return; }
+  label.replaceChildren(`Turn ${e.turn} · Shut `);
+  for (const t of [...e.tiles].sort((x, y) => y.value - x.value)) {
+    const chip = document.createElement("span");
+    chip.className = `mini ${t.row === 1 ? "top" : "bottom"}`;
+    chip.textContent = t.value;
+    chip.title = `${t.row === 1 ? "Top" : "Bottom"} ${t.value}`;
+    label.append(chip);
+  }
+  label.setAttribute("aria-label", `Turn ${e.turn}, shut ` +
+    e.tiles.map((t) => `${t.row === 1 ? "top" : "bottom"} ${t.value}`).join(", "));
 }
 
 function drawWinProb(animate) {
@@ -267,16 +284,18 @@ function updateWinProbText() {
 
   const delta = $("wp-delta");
   let change = 0;
-  if (prev !== null) change = Math.round(e.p * 100) - Math.round(prev * 100);
+  if (prev !== null) change = tenths(e.p) - tenths(prev);
+  const mag = (Math.abs(change) / 10).toFixed(1);
   delta.className = change > 0 ? "up" : change < 0 ? "down" : "flat";
-  delta.textContent = prev === null ? "" : change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "– 0";
+  delta.textContent = prev === null ? "" : change > 0 ? `▲ ${mag}` : change < 0 ? `▼ ${mag}` : "– 0.0";
   delta.hidden = prev === null;
 
-  $("wp-label-text").textContent =
-    scrubIndex !== null ? eventLabel(e) : game.isOver && i === last ? "Final" : "Win chance";
+  $("wp-label-text").removeAttribute("aria-label");
+  if (scrubIndex !== null) setEventLabel(e);
+  else $("wp-label-text").textContent = game.isOver && i === last ? "Final" : "Win chance";
   if (scrubIndex === null) {
     $("wp-live").textContent = `Win chance ${fmtPct(e.p)}` +
-      (change ? `, ${change > 0 ? "up" : "down"} ${Math.abs(change)}` : "");
+      (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
   }
 }
 

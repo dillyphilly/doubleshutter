@@ -145,20 +145,27 @@ dialog button { min-height: 44px; }
 #wp-svg .cursor { stroke: var(--fg); stroke-width: 2; }
 #wp-svg .cursor-dot { fill: var(--fg); }
 #wp-svg .slide { transition: transform 0.28s ease-out; }
-/* The number sits in a chip centered under the head dot; the change chip hangs off its right edge. */
+/* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
 .wp-value { position: relative; display: flex; justify-content: center; margin-top: 8px; }
 #wp-num {
-  min-width: 5.2rem; padding: 4px 16px; border-radius: 999px; background: #2a3040;
-  font-size: 1.6rem; font-weight: 700; line-height: 1.2; text-align: center;
+  width: 5.4rem; padding: 2px 0; border-radius: 999px; background: #2a3040;
+  font-size: 1.2rem; font-weight: 700; line-height: 1.3; text-align: center;
   font-variant-numeric: tabular-nums;
 }
 #wp-delta {
-  position: absolute; left: calc(50% + 2.6rem + 8px); top: 50%; transform: translateY(-50%);
-  min-width: 3.4rem; padding: 3px 10px; border-radius: 999px; text-align: center;
-  font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  position: absolute; left: calc(50% + 2.7rem + 8px); top: 50%; transform: translateY(-50%);
+  font-size: 0.9rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-#wp-delta.up { color: #4fd08a; background: rgba(79, 208, 138, 0.16); }
-#wp-delta.down { color: #e0645c; background: rgba(224, 100, 92, 0.16); }
-#wp-delta.flat { color: var(--muted); background: rgba(107, 118, 144, 0.16); }
+#wp-delta.up { color: #4fd08a; }
+#wp-delta.down { color: #e0645c; }
+#wp-delta.flat { color: var(--muted); }
+/* Mini tiles in the scrub label: bottom row blue, revealed top row purple. */
+.mini {
+  display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 5px; border-radius: 4px;
+  color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1.5; text-align: center;
+  letter-spacing: 0; text-transform: none; vertical-align: middle;
+}
+.mini.bottom { background: var(--tile); }
+.mini.top { background: var(--revealed); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { #wp-svg .slide { transition: none; } }
