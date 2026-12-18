@@ -121,7 +121,7 @@ dialog button { min-height: 44px; }
 
 /* ---- Win chance sparkline ---- */
 /* --k (set from JS) is the scale factor: 1 on a portrait phone, up to 2 on wide screens. */
-#winprob { --k: 1; --wp-h: calc(48px * var(--k)); margin: 14px auto 0; width: 100%; }
+#winprob { --k: 1; --wp-h: calc(60px * var(--k)); margin: 14px auto 0; width: 100%; }
 .wp-label {
   display: flex; align-items: center; justify-content: center; gap: 6px; height: calc(1.5rem * var(--k));
   color: var(--muted); font-size: calc(0.8rem * var(--k)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;

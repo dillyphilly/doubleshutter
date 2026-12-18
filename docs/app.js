@@ -81,7 +81,14 @@ function requestNewGame() {
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
   history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles });
-  drawWinProb(!resetWinProbView());
+  // A new event deselects any pinned point. If the graph was scrolled back, keep the old points
+  // where they were and glide to the new latest value instead of cutting to it.
+  const oldPan = panX;
+  resetWinProbView();
+  if (oldPan === 0) { drawWinProb(true); return; }
+  panX = oldPan + WP_STEP;
+  drawWinProb(false);
+  panTo(0);
 }
 
 function render() {
@@ -175,7 +182,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const WP_BASE_STEP = 30; // horizontal px between events at phone-portrait width
 let WP_STEP = WP_BASE_STEP;
 let wpScale = 1;        // grows with the chart width (landscape, tablets)
-const WP_PAD = 6;       // vertical padding inside the chart
+const WP_BASE_PAD = 14; // vertical room so the biggest dot, its stroke and glow are never clipped
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
 let scrubIndex = null;  // index being inspected, or null for "latest"
 let pinned = false;     // a tapped point stays selected until the next event
@@ -242,7 +249,8 @@ function drawWinProb(animate) {
   // Keep the axis inside 0-100% so a 0% (or 100%) result rests exactly on the baseline.
   if (lo < 0) { hi -= lo; lo = 0; }
   if (hi > 1) { lo -= hi - 1; hi = 1; }
-  const y = (p) => WP_PAD + (1 - (p - lo) / (hi - lo)) * (h - 2 * WP_PAD);
+  const pad = WP_BASE_PAD * wpScale;
+  const y = (p) => pad + (1 - (p - lo) / (hi - lo)) * (h - 2 * pad);
 
   if (lo === 0) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
   if (x(last) < w) svg.append(svgEl("line", { class: "future", x1: x(last), x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
@@ -251,7 +259,7 @@ function drawWinProb(animate) {
   const pts = [];
   for (let i = first; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
   if (pts.length > 1) {
-    const bottom = h - WP_PAD;
+    const bottom = h - pad;
     slide.append(svgEl("path", {
       class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(first)},${bottom} Z`,
     }));
