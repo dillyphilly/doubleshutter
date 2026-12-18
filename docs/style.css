@@ -122,17 +122,18 @@ dialog button { min-height: 44px; }
 /* ---- Win chance sparkline ---- */
 #winprob { --wp-h: 48px; margin: 14px auto 0; width: 100%; max-width: 420px; }
 .wp-label {
-  display: flex; align-items: center; justify-content: center; gap: 6px; height: 1.3em;
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 1.5rem;
   color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
 }
 #wp-chart {
-  position: relative; height: var(--wp-h); margin-top: 6px; touch-action: none; cursor: crosshair;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%);
-          mask-image: linear-gradient(to right, transparent 0, #000 35%);
+  position: relative; height: var(--wp-h); margin-top: 2px; touch-action: none; cursor: grab;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
 }
 #wp-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 #wp-svg .area { fill: var(--accent); fill-opacity: 0.15; }
 #wp-svg .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#wp-svg .base { stroke: #3b4a6b; stroke-width: 1; }
 #wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
 #wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
 #wp-svg .pt.shut { fill: var(--accent); }
@@ -143,7 +144,8 @@ dialog button { min-height: 44px; }
 #wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
 #wp-svg .head.lose:not(.roll) { fill: #e0645c; }
 #wp-svg .cursor { stroke: var(--fg); stroke-width: 2; }
-#wp-svg .cursor-dot { fill: var(--fg); }
+#wp-svg .cursor-dot { fill: var(--fg); stroke: var(--fg); stroke-width: 2; }
+#wp-svg .cursor-dot.roll { fill: var(--bg); }
 #wp-svg .slide { transition: transform 0.28s ease-out; }
 /* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
 .wp-value { position: relative; display: flex; justify-content: center; margin-top: 8px; }
@@ -169,3 +171,7 @@ dialog button { min-height: 44px; }
 .mini.top { background: var(--revealed); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { #wp-svg .slide { transition: none; } }
+
+/* The label row is a fixed height and its text a centered flex row, so mini tiles never shift it. */
+#wp-label-text { display: inline-flex; align-items: center; height: 100%; line-height: 1; white-space: pre; }
+.mini { line-height: 1.4; margin-top: 0; vertical-align: baseline; }

@@ -52,7 +52,6 @@ function onTile(row, index) {
     record("shut", shut);
   }
   render();
-drawWinProb(false);
 }
 
 function roll() {
@@ -62,7 +61,6 @@ function roll() {
   game.roll();
   record("roll");
   render();
-drawWinProb(false);
 }
 
 function newGame() {
@@ -70,10 +68,9 @@ function newGame() {
   selection = [];
   shownRoll = null;
   history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
-  scrubIndex = null;
-  drawWinProb(false);
+  resetWinProbView();
   render();
-drawWinProb(false);
+  drawWinProb(false);
 }
 
 function requestNewGame() {
@@ -84,7 +81,7 @@ function requestNewGame() {
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
   history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles });
-  drawWinProb(true);
+  drawWinProb(!resetWinProbView());
 }
 
 function render() {
@@ -177,9 +174,10 @@ function rollBtn_faces() {
 const SVGNS = "http://www.w3.org/2000/svg";
 const WP_STEP = 30;     // horizontal px between events
 const WP_PAD = 6;       // vertical padding inside the chart
-const WP_MAX_POINTS = 40;
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
 let scrubIndex = null;  // index being inspected, or null for "latest"
+let pinned = false;     // a tapped point stays selected until the next event
+let panX = 0;           // how far the graph is dragged back toward the start, in px
 
 const svgEl = (name, attrs = {}) => {
   const el = document.createElementNS(SVGNS, name);
@@ -225,30 +223,34 @@ function drawWinProb(animate) {
 
   const cx = w / 2;
   const last = history.length - 1;
-  const first = Math.max(0, last - WP_MAX_POINTS + 1);
-  const x = (i) => cx + (i - last) * WP_STEP;
-  // Zoom the y-axis to the visible data so small swings are easy to see.
-  const shown = history.slice(first).map((e) => e.p);
-  let lo = Math.min(...shown), hi = Math.max(...shown);
+  const first = 0;
+  const x = (i) => cx + (i - last) * WP_STEP + panX;
+  // Zoom the y-axis to the whole game so small swings are easy to see and panning never rescales it.
+  const all = history.map((e) => e.p);
+  let lo = Math.min(...all), hi = Math.max(...all);
   const span = Math.max(hi - lo, WP_MIN_SPAN);
   const mid = (hi + lo) / 2;
   lo = mid - span / 2; hi = mid + span / 2;
+  // Keep the axis inside 0-100% so a 0% (or 100%) result rests exactly on the baseline.
+  if (lo < 0) { hi -= lo; lo = 0; }
+  if (hi > 1) { lo -= hi - 1; hi = 1; }
   const y = (p) => WP_PAD + (1 - (p - lo) / (hi - lo)) * (h - 2 * WP_PAD);
 
-  svg.append(svgEl("line", { class: "future", x1: cx, x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
+  if (lo === 0) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
+  if (x(last) < w) svg.append(svgEl("line", { class: "future", x1: x(last), x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
 
   const slide = svgEl("g", { class: "slide" });
   const pts = [];
   for (let i = first; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
   if (pts.length > 1) {
-    const bottom = h - WP_PAD / 2;
+    const bottom = h - WP_PAD;
     slide.append(svgEl("path", {
       class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(first)},${bottom} Z`,
     }));
     slide.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
   }
-  // Rolls are hollow dots, completed moves are filled; shown for the latest few events.
-  for (let i = Math.max(first, last - 3); i < last; i++) {
+  // Rolls are hollow dots, completed moves are filled. Every point is a tappable node.
+  for (let i = first; i < last; i++) {
     slide.append(svgEl("circle", {
       class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5,
     }));
@@ -261,11 +263,11 @@ function drawWinProb(animate) {
   if (scrubIndex !== null) {
     const i = scrubIndex;
     svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: 0, y2: h }));
-    svg.append(svgEl("circle", { class: "cursor-dot", cx: x(i), cy: y(history[i].p), r: 4 }));
+    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""}`, cx: x(i), cy: y(history[i].p), r: 4 }));
   }
 
   // Slide the whole line left by one step when a new event lands at the center.
-  if (animate && scrubIndex === null && !reducedMotion.matches && last > 0) {
+  if (animate && scrubIndex === null && !reducedMotion.matches && last > 0 && panX === 0) {
     slide.style.transition = "none";
     slide.style.transform = `translateX(${WP_STEP}px)`;
     void slide.getBoundingClientRect();
@@ -299,31 +301,69 @@ function updateWinProbText() {
   }
 }
 
-function scrubTo(clientX) {
+const maxPan = () => Math.max(0, (history.length - 1) * WP_STEP);
+const clampPan = (v) => Math.min(maxPan(), Math.max(0, v));
+
+// The event nearest to a pointer x position.
+function indexAt(clientX) {
   const rect = $("wp-chart").getBoundingClientRect();
   const last = history.length - 1;
-  const raw = last + Math.round((clientX - rect.left - rect.width / 2) / WP_STEP);
-  const i = Math.min(last, Math.max(Math.max(0, last - WP_MAX_POINTS + 1), raw));
-  const next = i === last ? null : i;
-  if (next === scrubIndex) return;
+  const raw = last + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP);
+  return Math.min(last, Math.max(0, raw));
+}
+
+function selectIndex(i, pin) {
+  const next = i === history.length - 1 ? null : i;
+  if (next === scrubIndex && pin === pinned) return;
   scrubIndex = next;
+  pinned = pin && next !== null;
   drawWinProb(false);
 }
 
 function endScrub() {
-  if (scrubIndex === null) return;
+  if (pinned || scrubIndex === null) return;
   scrubIndex = null;
   drawWinProb(false);
 }
 
+// A new event always snaps back to the latest value and clears any selection.
+function resetWinProbView() {
+  const wasPanned = panX !== 0;
+  scrubIndex = null; pinned = false; panX = 0;
+  return wasPanned;
+}
+
+// Drag to pan through history; a tap (no drag) pins the nearest point until the next event.
 const chartEl = $("wp-chart");
-chartEl.addEventListener("pointerdown", (e) => { chartEl.setPointerCapture(e.pointerId); scrubTo(e.clientX); });
-chartEl.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "mouse" || chartEl.hasPointerCapture(e.pointerId)) scrubTo(e.clientX);
+let drag = null;
+chartEl.addEventListener("pointerdown", (e) => {
+  chartEl.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, pan: panX, moved: false };
 });
-chartEl.addEventListener("pointerup", endScrub);
-chartEl.addEventListener("pointercancel", endScrub);
-chartEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") endScrub(); });
+chartEl.addEventListener("pointermove", (e) => {
+  if (drag) {
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 6) drag.moved = true;
+    if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(false); }
+  } else if (e.pointerType === "mouse" && !pinned) {
+    selectIndex(indexAt(e.clientX), false); // hover preview, mouse only
+  }
+});
+chartEl.addEventListener("pointerup", (e) => {
+  if (drag && !drag.moved) {
+    const i = indexAt(e.clientX);
+    selectIndex(i, !(pinned && scrubIndex === i)); // tapping the pinned point again unpins it
+  }
+  drag = null;
+});
+chartEl.addEventListener("pointercancel", () => { drag = null; });
+chartEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !drag) endScrub(); });
+chartEl.addEventListener("wheel", (e) => {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // let vertical scrolling through
+  e.preventDefault();
+  panX = clampPan(panX - e.deltaX);
+  drawWinProb(false);
+}, { passive: false });
 window.addEventListener("resize", () => drawWinProb(false));
 
 $("roll").addEventListener("click", roll);
