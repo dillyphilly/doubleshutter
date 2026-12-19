@@ -121,13 +121,9 @@ dialog button { min-height: 44px; }
 
 /* ---- Win chance sparkline ---- */
 /* --k (set from JS) is the scale factor: 1 on a portrait phone, up to 2 on wide screens. */
-#winprob { --k: 1; --wp-h: calc(60px * var(--k)); margin: 14px auto 0; width: 100%; }
-.wp-label {
-  display: flex; align-items: center; justify-content: center; gap: 6px; height: calc(1.5rem * var(--k));
-  color: var(--muted); font-size: calc(0.8rem * var(--k)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-}
+#winprob { --k: 1; --wp-h: calc(84px * var(--k)); margin: calc(22px * var(--k)) auto 0; width: 100%; }
 #wp-chart {
-  position: relative; height: var(--wp-h); margin-top: 2px; touch-action: none; cursor: grab;
+  position: relative; height: var(--wp-h); touch-action: none; cursor: grab;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
 }
@@ -173,6 +169,24 @@ dialog button { min-height: 44px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { #wp-svg .slide { transition: none; } }
 
-/* The label row is a fixed height and its text a centered flex row, so mini tiles never shift it. */
-#wp-label-text { display: inline-flex; align-items: center; height: 100%; line-height: 1; white-space: pre; }
 .mini { line-height: 1.4; margin-top: 0; vertical-align: baseline; }
+
+/* Event labels: a fixed lane above the plot. Roll = plain total, move = the shut tiles. */
+#wp-labels { position: absolute; inset: 0; pointer-events: none; }
+.wp-labels-inner { position: absolute; inset: 0; transition: transform 0.28s ease-out; }
+.wp-ev {
+  position: absolute; top: 0; height: calc(24px * var(--k)); transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
+  font-size: calc(0.8rem * var(--k)); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.wp-ev.roll { color: var(--muted); }
+.wp-ev.roll.sel { color: var(--fg); }
+.wp-ev .mini { margin: 0; min-width: 1.35em; padding: 0 4px; font-size: calc(0.72rem * var(--k)); }
+.wp-ev .mini.more { background: transparent; color: var(--muted); padding: 0 2px; }
+.wp-ev.sel .mini { box-shadow: 0 0 0 1.5px var(--fg); }
+/* A selected move with many tiles shows them all, wrapped, over the top of the plot. */
+.wp-ev.open {
+  height: auto; min-height: calc(24px * var(--k)); flex-wrap: wrap; white-space: normal; z-index: 2;
+  padding: 2px 4px; background: #262c3b; border-radius: 8px; width: max-content;
+}
+@media (prefers-reduced-motion: reduce) { .wp-labels-inner { transition: none; } }

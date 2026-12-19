@@ -179,10 +179,12 @@ function rollBtn_faces() {
 
 // ---- Win chance sparkline -------------------------------------------------
 const SVGNS = "http://www.w3.org/2000/svg";
-const WP_BASE_STEP = 30; // horizontal px between events at phone-portrait width
+const WP_BASE_STEP = 40; // horizontal px between events at phone-portrait width
 let WP_STEP = WP_BASE_STEP;
 let wpScale = 1;        // grows with the chart width (landscape, tablets)
+const WP_BASE_LANE = 24; // height of the label lane above the plot
 const WP_BASE_PAD = 14; // vertical room so the biggest dot, its stroke and glow are never clipped
+const WP_MAX_INLINE_TILES = 3; // longer moves show two tiles and a "+N" chip until selected
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
 let scrubIndex = null;  // index being inspected, or null for "latest"
 let pinned = false;     // a tapped point stays selected until the next event
@@ -204,22 +206,39 @@ function fmtPct(p) {
   return t < 1 ? "<0.1%" : t > 999 ? ">99.9%" : `${(t / 10).toFixed(1)}%`;
 }
 
-// Scrub label: plain text for start/roll; for a move, mini tiles show what was shut.
-// Bottom-row tiles use the board's tile color, top-row (revealed) tiles are purple.
-function setEventLabel(e) {
-  const label = $("wp-label-text");
-  if (e.kind === "start") { label.textContent = "Start"; return; }
-  if (e.kind === "roll") { label.textContent = `Turn ${e.turn} · Rolled ${e.roll}`; return; }
-  label.replaceChildren(`Turn ${e.turn} · Shut `);
-  for (const t of [...e.tiles].sort((x, y) => y.value - x.value)) {
-    const chip = document.createElement("span");
-    chip.className = `mini ${t.row === 1 ? "top" : "bottom"}`;
-    chip.textContent = t.value;
-    chip.title = `${t.row === 1 ? "Top" : "Bottom"} ${t.value}`;
-    label.append(chip);
+const tileWord = (t) => `${t.row === 1 ? "top" : "bottom"} ${t.value}`;
+
+// Spoken/aria description of one event (the visible labels live on the graph itself).
+function describeEvent(e) {
+  if (e.kind === "start") return "Start";
+  if (e.kind === "roll") return `Turn ${e.turn}, rolled ${e.roll}`;
+  return `Turn ${e.turn}, shut ${e.tiles.map(tileWord).join(", ")}`;
+}
+
+// A mini tile: bottom-row tiles use the board's tile color, top-row (revealed) tiles are purple.
+function miniTile(t) {
+  const chip = document.createElement("span");
+  chip.className = `mini ${t.row === 1 ? "top" : "bottom"}`;
+  chip.textContent = t.value;
+  return chip;
+}
+
+// The label above one node: the roll total, or the tiles that were shut.
+function eventLabel(e, selected) {
+  const el = document.createElement("div");
+  el.className = `wp-ev ${e.kind}${selected ? " sel" : ""}`;
+  if (e.kind === "roll") { el.textContent = e.roll; return el; }
+  const tiles = [...e.tiles].sort((p, q) => q.value - p.value);
+  const collapse = tiles.length > WP_MAX_INLINE_TILES && !selected;
+  for (const t of collapse ? tiles.slice(0, 2) : tiles) el.append(miniTile(t));
+  if (collapse) {
+    const more = document.createElement("span");
+    more.className = "mini more";
+    more.textContent = `+${tiles.length - 2}`;
+    el.append(more);
   }
-  label.setAttribute("aria-label", `Turn ${e.turn}, shut ` +
-    e.tiles.map((t) => `${t.row === 1 ? "top" : "bottom"} ${t.value}`).join(", "));
+  if (selected && tiles.length > WP_MAX_INLINE_TILES) el.classList.add("open"); // wraps over the plot
+  return el;
 }
 
 function drawWinProb(animate) {
@@ -250,7 +269,9 @@ function drawWinProb(animate) {
   if (lo < 0) { hi -= lo; lo = 0; }
   if (hi > 1) { lo -= hi - 1; hi = 1; }
   const pad = WP_BASE_PAD * wpScale;
-  const y = (p) => pad + (1 - (p - lo) / (hi - lo)) * (h - 2 * pad);
+  const lane = WP_BASE_LANE * wpScale;          // label lane sits above the plot
+  const plotTop = lane + pad;
+  const y = (p) => plotTop + (1 - (p - lo) / (hi - lo)) * (h - plotTop - pad);
 
   if (lo === 0) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
   if (x(last) < w) svg.append(svgEl("line", { class: "future", x1: x(last), x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
@@ -278,17 +299,34 @@ function drawWinProb(animate) {
 
   if (scrubIndex !== null) {
     const i = scrubIndex;
-    svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: 0, y2: h }));
+    svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: lane, y2: h }));
     svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
   }
 
-  // Slide the whole line left by one step when a new event lands at the center.
+  // Labels above each node (the start node has none).
+  const labels = document.createElement("div");
+  labels.className = "slide wp-labels-inner";
+  for (let i = 1; i <= last; i++) {
+    if (x(i) < -WP_STEP * 2 || x(i) > w + WP_STEP * 2) continue;
+    const el = eventLabel(history[i], i === scrubIndex);
+    el.style.left = `${x(i)}px`;
+    // An expanded move wraps to roughly one step wide so it never covers its neighbors' labels.
+    if (el.classList.contains("open")) el.style.maxWidth = `${WP_STEP * 1.4}px`;
+    labels.append(el);
+  }
+  $("wp-labels").replaceChildren(labels);
+
+  // Slide the whole line (and its labels) left by one step when a new event lands at the center.
   if (animate && scrubIndex === null && !reducedMotion.matches && last > 0 && panX === 0) {
-    slide.style.transition = "none";
-    slide.style.transform = `translateX(${WP_STEP}px)`;
+    for (const el of [slide, labels]) {
+      el.style.transition = "none";
+      el.style.transform = `translateX(${WP_STEP}px)`;
+    }
     void slide.getBoundingClientRect();
-    slide.style.transition = "";
-    slide.style.transform = "translateX(0)";
+    for (const el of [slide, labels]) {
+      el.style.transition = "";
+      el.style.transform = "translateX(0)";
+    }
   }
   updateWinProbText();
 }
@@ -308,13 +346,9 @@ function updateWinProbText() {
   delta.textContent = prev === null ? "" : change > 0 ? `▲ ${mag}` : change < 0 ? `▼ ${mag}` : "– 0.0";
   delta.hidden = prev === null;
 
-  $("wp-label-text").removeAttribute("aria-label");
-  if (scrubIndex !== null) setEventLabel(e);
-  else $("wp-label-text").textContent = game.isOver && i === last ? "Final" : "Win chance";
-  if (scrubIndex === null) {
-    $("wp-live").textContent = `Win chance ${fmtPct(e.p)}` +
-      (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
-  }
+  // The graph labels are visual only; screen readers get the selected event here.
+  $("wp-live").textContent = (scrubIndex !== null ? `${describeEvent(e)}. ` : "") +
+    `Win chance ${fmtPct(e.p)}` + (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
 }
 
 const maxPan = () => Math.max(0, (history.length - 1) * WP_STEP);
