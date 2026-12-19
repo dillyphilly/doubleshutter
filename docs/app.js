@@ -70,7 +70,7 @@ function newGame() {
   history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
   resetWinProbView();
   render();
-  drawWinProb(false);
+  drawWinProb();
 }
 
 function requestNewGame() {
@@ -81,13 +81,13 @@ function requestNewGame() {
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
   history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles });
-  // A new event deselects any pinned point. If the graph was scrolled back, keep the old points
-  // where they were and glide to the new latest value instead of cutting to it.
+  // A new event deselects any pinned point. The old points keep their place (offset by one step)
+  // and one pan animation glides to the new latest value, whether or not the graph was scrolled
+  // back. The line and the label lane are redrawn together on every frame, so they can't drift.
   const oldPan = panX;
   resetWinProbView();
-  if (oldPan === 0) { drawWinProb(true); return; }
   panX = oldPan + WP_STEP;
-  drawWinProb(false);
+  drawWinProb();
   panTo(0);
 }
 
@@ -241,7 +241,7 @@ function eventLabel(e, selected) {
   return el;
 }
 
-function drawWinProb(animate) {
+function drawWinProb() {
   const chart = $("wp-chart");
   const svg = $("wp-svg");
   const w = chart.clientWidth;
@@ -316,18 +316,6 @@ function drawWinProb(animate) {
   }
   $("wp-labels").replaceChildren(labels);
 
-  // Slide the whole line (and its labels) left by one step when a new event lands at the center.
-  if (animate && scrubIndex === null && !reducedMotion.matches && last > 0 && panX === 0) {
-    for (const el of [slide, labels]) {
-      el.style.transition = "none";
-      el.style.transform = `translateX(${WP_STEP}px)`;
-    }
-    void slide.getBoundingClientRect();
-    for (const el of [slide, labels]) {
-      el.style.transition = "";
-      el.style.transform = "translateX(0)";
-    }
-  }
   updateWinProbText();
 }
 
@@ -367,13 +355,13 @@ function selectIndex(i, pin) {
   if (next === scrubIndex && pin === pinned) return;
   scrubIndex = next;
   pinned = pin && next !== null;
-  drawWinProb(false);
+  drawWinProb();
 }
 
 function endScrub() {
   if (pinned || scrubIndex === null) return;
   scrubIndex = null;
-  drawWinProb(false);
+  drawWinProb();
 }
 
 // Glide the graph so the pinned point sits at the center.
@@ -382,12 +370,12 @@ function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim =
 function panTo(target) {
   cancelPanAnim();
   target = clampPan(target);
-  if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(false); return; }
+  if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(); return; }
   const from = panX, t0 = performance.now(), dur = 260;
   const step = (now) => {
     const t = Math.min(1, (now - t0) / dur);
     panX = from + (target - from) * (1 - (1 - t) ** 3);
-    drawWinProb(false);
+    drawWinProb();
     panAnim = t < 1 ? requestAnimationFrame(step) : null;
   };
   panAnim = requestAnimationFrame(step);
@@ -419,7 +407,7 @@ chartEl.addEventListener("pointermove", (e) => {
   if (drag) {
     const dx = e.clientX - drag.x;
     if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unpin(); }
-    if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(false); }
+    if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(); }
   } else if (e.pointerType === "mouse" && !pinned) {
     selectIndex(indexAt(e.clientX), false); // hover preview, mouse only
   }
@@ -441,9 +429,12 @@ chartEl.addEventListener("wheel", (e) => {
   cancelPanAnim();
   unpin();
   panX = clampPan(panX - e.deltaX);
-  drawWinProb(false);
+  drawWinProb();
 }, { passive: false });
-window.addEventListener("resize", () => drawWinProb(false));
+window.addEventListener("resize", () => drawWinProb());
+
+// Show the build number (the ?v= on this script's URL) so a phone can confirm it loaded the latest files.
+$("version").textContent = `v${new URL(import.meta.url).searchParams.get("v") ?? "dev"}`;
 
 $("roll").addEventListener("click", roll);
 $("new").addEventListener("click", requestNewGame);
@@ -461,4 +452,4 @@ try {
 } catch { /* storage unavailable: skip the auto-open */ }
 
 render();
-drawWinProb(false);
+drawWinProb();

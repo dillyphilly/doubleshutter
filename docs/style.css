@@ -18,6 +18,13 @@ header {
   max-width: 760px; width: 100%; margin: 0 auto;
 }
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
+/* The title stays centered; the version chip hangs off its right edge. */
+.title { position: relative; justify-self: center; }
+.version {
+  position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px;
+  padding: 1px 8px; border-radius: 999px; background: #2a3040; color: var(--muted);
+  font-size: 0.72rem; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
 .icon {
   width: 44px; height: 44px; padding: 0; border-radius: 50%;
   background: transparent; color: var(--muted); font-size: 1.4rem;
@@ -143,7 +150,6 @@ dialog button { min-height: 44px; }
 #wp-svg .cursor { stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot { fill: var(--fg); stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot.roll { fill: var(--bg); }
-#wp-svg .slide { transition: transform 0.28s ease-out; }
 /* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
 .wp-value { --fs: calc(1rem * var(--k)); position: relative; display: flex; justify-content: center; margin-top: calc(8px * var(--k)); }
 #wp-num {
@@ -167,13 +173,12 @@ dialog button { min-height: 44px; }
 .mini.bottom { background: var(--tile); }
 .mini.top { background: var(--revealed); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { #wp-svg .slide { transition: none; } }
 
 .mini { line-height: 1.4; margin-top: 0; vertical-align: baseline; }
 
 /* Event labels: a fixed lane above the plot. Roll = plain total, move = the shut tiles. */
 #wp-labels { position: absolute; inset: 0; pointer-events: none; }
-.wp-labels-inner { position: absolute; inset: 0; transition: transform 0.28s ease-out; }
+.wp-labels-inner { position: absolute; inset: 0; }
 .wp-ev {
   position: absolute; top: 0; height: calc(24px * var(--k)); transform: translateX(-50%);
   display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
@@ -189,4 +194,3 @@ dialog button { min-height: 44px; }
   height: auto; min-height: calc(24px * var(--k)); flex-wrap: wrap; white-space: normal; z-index: 2;
   padding: 2px 4px; background: #262c3b; border-radius: 8px; width: max-content;
 }
-@media (prefers-reduced-motion: reduce) { .wp-labels-inner { transition: none; } }
