@@ -1,4 +1,4 @@
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=3";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=4";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -6,8 +6,17 @@ const tileKey = (t) => `${t.row}:${t.index}`;
 
 let game = new DoubleShutter();
 let selection = [];
-// Win chance after every event: the start, each roll, and each completed move.
-let history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
+// Every event (the start, each roll, each completed move) keeps its win chance and a snapshot of
+// the board, so the graph can show any past position.
+const snapshot = () => ({ board: game.board.map((r) => [...r]), dice: [...game.dice], score: game.score() });
+const startEntry = () => ({ p: winChanceBefore(game), kind: "start", turn: 0, ...snapshot() });
+let history = [startEntry()];
+
+// Time travel: while the graph is scrolled back, the board shows that event's position, read-only.
+let historyMode = false;
+let viewIndex = null;   // event shown on the board while in history mode
+let viewKey = -1;       // what the board last rendered (-1 = live), to skip redundant renders
+let viewOverride = null; // a tapped node the board jumps to at once, while the graph glides to it
 
 // Build the board once: top row first, then bottom row.
 const buttons = [[], []];
@@ -34,7 +43,7 @@ function canExtend(tiles) {
 }
 
 function onTile(row, index) {
-  if (!game.awaitingMove) return;
+  if (historyMode || !game.awaitingMove) return;
   const value = game.visibleBoard()[row][index];
   if (!value) return;
   const tile = { row, index, value };
@@ -46,7 +55,7 @@ function onTile(row, index) {
   else return;
 
   if (selection.reduce((s, t) => s + t.value, 0) === game.currentRoll) {
-    const shut = selection.map((t) => ({ row: t.row, value: t.value }));
+    const shut = selection.map((t) => ({ row: t.row, index: t.index, value: t.value }));
     game.shut(selection);
     selection = [];
     record("shut", shut);
@@ -55,6 +64,7 @@ function onTile(row, index) {
 }
 
 function roll() {
+  if (historyMode) return returnToCurrent();
   if (game.isOver) return newGame();
   if (game.dice.length) return;
   selection = [];
@@ -67,7 +77,7 @@ function newGame() {
   game = new DoubleShutter();
   selection = [];
   shownRoll = null;
-  history = [{ p: winChanceBefore(game), kind: "start", turn: 0 }];
+  history = [startEntry()];
   resetWinProbView();
   render();
   drawWinProb();
@@ -80,7 +90,7 @@ function requestNewGame() {
 
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
-  history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles });
+  history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles, ...snapshot() });
   // A new event deselects any pinned point. The old points keep their place (offset by one step)
   // and one pan animation glides to the new latest value, whether or not the graph was scrolled
   // back. The line and the label lane are redrawn together on every frame, so they can't drift.
@@ -91,9 +101,15 @@ function record(kind, tiles = null) {
   panTo(0);
 }
 
+const sumText = (tiles) => [...tiles].sort((p, q) => q.value - p.value).map((t) => t.value).join(" + ");
+
 function render() {
-  const visible = game.visibleBoard();
+  const ev = historyMode ? history[viewIndex] : null;
+  const board = ev ? ev.board : game.board;
+  const visible = DoubleShutter.visibleFrom(board);
   const selected = new Set(selection.map(tileKey));
+  // Tiles that were just shut at a "shut" event are drawn as ghosts so you can see the move.
+  const ghosts = new Map((ev?.kind === "shut" ? ev.tiles : []).map((t) => [`${t.row}:${t.index}`, t.value]));
 
   for (const row of [0, 1]) {
     for (let col = 0; col < 9; col++) {
@@ -103,23 +119,55 @@ function render() {
       if (value) {
         btn.textContent = value;
         const tile = { row, index: col, value };
-        state = "open";
-        if (selected.has(tileKey(tile))) state = "selected";
-        else if (game.awaitingMove && !canExtend([...selection, tile]) && !canExtend([tile])) state = "blocked";
-        btn.disabled = !game.awaitingMove || state === "blocked";
         btn.setAttribute("aria-label", `Tile ${value}`);
+        btn.removeAttribute("aria-hidden");
+        if (ev) {
+          state = "past"; // history is read-only: every tile is muted and inert
+          btn.disabled = true;
+        } else {
+          state = "open";
+          if (selected.has(tileKey(tile))) state = "selected";
+          else if (game.awaitingMove && !canExtend([...selection, tile]) && !canExtend([tile])) state = "blocked";
+          btn.disabled = !game.awaitingMove || state === "blocked";
+        }
       } else {
         btn.textContent = "";
         btn.disabled = true;
         // A top tile still waiting under its bottom tile is simply absent.
-        const shut = game.board[row][col] === 0 || row === 0;
+        const shut = board[row][col] === 0 || row === 0;
         state = shut ? "shut" : "hidden";
         btn.setAttribute("aria-label", shut ? "Shut" : "");
         btn.setAttribute("aria-hidden", shut ? "false" : "true");
+        const ghost = ghosts.get(`${row}:${col}`);
+        if (ghost) {
+          state = "shut ghost";
+          btn.textContent = ghost;
+          btn.setAttribute("aria-label", `Shut tile ${ghost}`);
+        }
       }
       btn.className = `tile ${state}`;
     }
   }
+
+  const rollBtn = $("roll");
+  const status = $("status");
+
+  if (ev) {
+    // Viewing a past event: muted board, a hint describing what happened, and a way back.
+    const faces = ev.dice.map((d) => DIE_FACES[d - 1]).join(" ");
+    $("hint").textContent = ev.kind === "roll" ? `You rolled ${faces} (${ev.roll})`
+      : ev.kind === "shut" ? `Shut ${sumText(ev.tiles)}` : "";
+    status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
+    status.classList.add("history");
+    $("hint").classList.add("history");
+    rollBtn.querySelector(".label").textContent = "Back to current";
+    rollBtn.dataset.state = "history";
+    rollBtn.disabled = false;
+    rollBtn.setAttribute("aria-label", "Back to current position");
+    return;
+  }
+  status.classList.remove("history");
+  $("hint").classList.remove("history");
 
   const faces = game.dice.map((d) => DIE_FACES[d - 1]).join(" ");
   const picked = selection.reduce((s, t) => s + t.value, 0);
@@ -133,13 +181,12 @@ function render() {
     $("hint").textContent = "";
   }
 
-  $("status").textContent = game.isOver
+  status.textContent = game.isOver
     ? game.won ? "🥇 You shut the box!!" : `Game over — you scored ${game.finalScore.toLocaleString()}`
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}  ·  Score if stuck: ${game.score().toLocaleString()}`;
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
-  const rollBtn = $("roll");
   const label = game.isOver
     ? "Play again"
     : `Roll ${game.diceToRoll} ${game.diceToRoll > 1 ? "dice" : "die"}`;
@@ -175,6 +222,33 @@ function showDice(values) {
 
 function rollBtn_faces() {
   return $("roll").querySelector(".faces");
+}
+
+// The event centered on the graph, from its scroll position.
+const centeredIndex = () => {
+  const last = history.length - 1;
+  return Math.min(last, Math.max(0, last - Math.round(panX / WP_STEP)));
+};
+
+// Called whenever the graph is redrawn: keeps the board in step with the centered event.
+function syncView() {
+  if (historyMode && viewOverride === null && centeredIndex() === history.length - 1) historyMode = false;
+  const key = historyMode ? (viewOverride ?? centeredIndex()) : -1;
+  if (key === viewKey) return;
+  viewKey = key;
+  viewIndex = historyMode ? key : null;
+  render();
+}
+
+// A user pan (drag, wheel, tap, coast) starts time travel; it ends when the graph is back on the latest event.
+// Passing a node index (a tap) shows that node's board immediately instead of waiting for the glide.
+function enterHistory(override = null) {
+  if (history.length > 1) { historyMode = true; viewOverride = override; }
+}
+
+function returnToCurrent() {
+  unpin();
+  panTo(0, Math.min(700, Math.max(300, panX * 2)));
 }
 
 // ---- Win chance sparkline -------------------------------------------------
@@ -316,12 +390,15 @@ function drawWinProb() {
   }
   $("wp-labels").replaceChildren(labels);
 
+  syncView();
   updateWinProbText();
 }
 
 function updateWinProbText() {
   const last = history.length - 1;
-  const i = scrubIndex ?? last;
+  // While viewing a past turn the number follows the node on the board (or the selected one).
+  const i = scrubIndex ?? (historyMode ? viewIndex : last);
+  $("winprob").classList.toggle("history", historyMode || scrubIndex !== null);
   const e = history[i];
   const prev = i > 0 ? history[i - 1].p : null;
   $("wp-num").textContent = fmtPct(e.p);
@@ -387,6 +464,7 @@ function panTo(target, dur = 260, done = null) {
 // node, glide there (matching the release speed), then select it.
 const MOMENTUM_MS = 300; // how long a release velocity "carries"
 function settle(velocity) {
+  enterHistory();
   const last = history.length - 1;
   const projected = clampPan(panX + velocity * MOMENTUM_MS);
   const idx = Math.min(last, Math.max(0, last - Math.round(projected / WP_STEP)));
@@ -405,6 +483,7 @@ function unpin() {
 // A new event always snaps back to the latest value and clears any selection.
 function resetWinProbView() {
   cancelPanAnim();
+  historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
   const wasPanned = panX !== 0;
   scrubIndex = null; pinned = false; panX = 0;
   return wasPanned;
@@ -422,7 +501,7 @@ chartEl.addEventListener("pointerdown", (e) => {
 chartEl.addEventListener("pointermove", (e) => {
   if (drag) {
     const dx = e.clientX - drag.x;
-    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unpin(); }
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unpin(); enterHistory(); }
     drag.samples.push({ t: e.timeStamp, x: e.clientX });
     while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
     if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(); }
@@ -433,9 +512,14 @@ chartEl.addEventListener("pointermove", (e) => {
 chartEl.addEventListener("pointerup", (e) => {
   if (drag && !drag.moved) {
     const i = indexAt(e.clientX);
+    if (i === history.length - 1 && (historyMode || panX !== 0)) { drag = null; returnToCurrent(); return; }
     const pin = !(pinned && scrubIndex === i); // tapping the pinned point again unpins it
     selectIndex(i, pin);
-    if (pin && i !== history.length - 1) panTo((history.length - 1 - i) * WP_STEP);
+    if (pin && i !== history.length - 1) {
+      enterHistory(i);
+      syncView(); // show that node's board right away, not a frame later
+      panTo((history.length - 1 - i) * WP_STEP, 260, () => { viewOverride = null; });
+    }
   } else if (drag?.moved) {
     // Release velocity from the last ~100ms of movement (zero if the finger rested before lifting).
     const s = drag.samples, first = s[0], end = s[s.length - 1];
@@ -451,6 +535,7 @@ chartEl.addEventListener("wheel", (e) => {
   e.preventDefault();
   cancelPanAnim();
   unpin();
+  enterHistory();
   panX = clampPan(panX - e.deltaX);
   drawWinProb();
   // The OS supplies its own momentum for wheel/trackpad scrolling; land on a node once it stops.

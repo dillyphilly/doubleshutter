@@ -147,8 +147,8 @@ dialog button { min-height: 44px; }
 #wp-svg .head.win { fill: #4fd08a; stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
 #wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
 #wp-svg .head.lose:not(.roll) { fill: #e0645c; }
-#wp-svg .cursor { stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
-#wp-svg .cursor-dot { fill: var(--fg); stroke: var(--fg); stroke-width: calc(2px * var(--k)); }
+#wp-svg .cursor { stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
+#wp-svg .cursor-dot { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot.roll { fill: var(--bg); }
 /* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
 .wp-value { --fs: calc(1rem * var(--k)); position: relative; display: flex; justify-content: center; margin-top: calc(8px * var(--k)); }
@@ -185,12 +185,24 @@ dialog button { min-height: 44px; }
   font-size: calc(0.8rem * var(--k)); font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .wp-ev.roll { color: var(--muted); }
-.wp-ev.roll.sel { color: var(--fg); }
+.wp-ev.roll.sel { color: var(--accent); }
 .wp-ev .mini { margin: 0; min-width: 1.35em; padding: 0 4px; font-size: calc(0.72rem * var(--k)); }
 .wp-ev .mini.more { background: transparent; color: var(--muted); padding: 0 2px; }
-.wp-ev.sel .mini { box-shadow: 0 0 0 1.5px var(--fg); }
+.wp-ev.sel .mini { color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
 /* A selected move with many tiles shows them all, wrapped, over the top of the plot. */
 .wp-ev.open {
   height: auto; min-height: calc(24px * var(--k)); flex-wrap: wrap; white-space: normal; z-index: 2;
   padding: 2px 4px; background: #262c3b; border-radius: 8px; width: max-content;
 }
+
+/* ---- Time travel: scrolled back on the graph, the board shows that moment, read-only ---- */
+.tile.past { background: #2a3040; color: var(--muted); cursor: default; }
+/* A tile shut by the event being viewed: a ghost of the number inside a dashed accent outline. */
+.tile.ghost { background: transparent; border: 2px dashed var(--accent); color: var(--accent); opacity: 0.8; }
+#status.history, #hint.history { color: var(--accent); }
+button.action[data-state="history"] {
+  background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent);
+}
+button.action[data-state="history"] .label { opacity: 1; }
+button.action[data-state="history"] .faces { opacity: 0; }
+#winprob.history #wp-num { color: var(--accent); }

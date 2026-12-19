@@ -46,8 +46,13 @@ export class DoubleShutter {
 
   // A top tile is only visible once the bottom tile in its column is shut.
   visibleBoard() {
-    const bottom = this.board[BOTTOM].map((v) => Math.max(0, v));
-    const top = this.board[TOP].map((v, i) => (v > 0 && this.board[BOTTOM][i] === 0 ? v : 0));
+    return DoubleShutter.visibleFrom(this.board);
+  }
+
+  // What is showing for any raw board (the live one or a saved snapshot).
+  static visibleFrom(board) {
+    const bottom = board[BOTTOM].map((v) => Math.max(0, v));
+    const top = board[TOP].map((v, i) => (v > 0 && board[BOTTOM][i] === 0 ? v : 0));
     return [bottom, top];
   }
 
