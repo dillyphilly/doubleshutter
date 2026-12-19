@@ -367,18 +367,33 @@ function endScrub() {
 // Glide the graph so the pinned point sits at the center.
 let panAnim = null;
 function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; }
-function panTo(target) {
+function panTo(target, dur = 260, done = null) {
   cancelPanAnim();
   target = clampPan(target);
-  if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(); return; }
-  const from = panX, t0 = performance.now(), dur = 260;
+  if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(); done?.(); return; }
+  const from = panX, t0 = performance.now();
   const step = (now) => {
     const t = Math.min(1, (now - t0) / dur);
     panX = from + (target - from) * (1 - (1 - t) ** 3);
     drawWinProb();
-    panAnim = t < 1 ? requestAnimationFrame(step) : null;
+    if (t < 1) { panAnim = requestAnimationFrame(step); return; }
+    panAnim = null;
+    done?.();
   };
   panAnim = requestAnimationFrame(step);
+}
+
+// Momentum with a sticky landing: project where a flick would coast to, snap that to the nearest
+// node, glide there (matching the release speed), then select it.
+const MOMENTUM_MS = 300; // how long a release velocity "carries"
+function settle(velocity) {
+  const last = history.length - 1;
+  const projected = clampPan(panX + velocity * MOMENTUM_MS);
+  const idx = Math.min(last, Math.max(0, last - Math.round(projected / WP_STEP)));
+  const target = (last - idx) * WP_STEP;
+  // A cubic ease-out starts at 3*distance/duration, so this matches the finger's release speed.
+  const dur = Math.min(900, Math.max(260, (3 * Math.abs(target - panX)) / Math.max(Math.abs(velocity), 0.5)));
+  panTo(target, dur, () => selectIndex(idx, true));
 }
 
 // Scrolling away from a pinned point deselects it.
@@ -398,15 +413,18 @@ function resetWinProbView() {
 // Drag to pan through history; a tap (no drag) pins the nearest point until the next event.
 const chartEl = $("wp-chart");
 let drag = null;
+let wheelTimer = null;
 chartEl.addEventListener("pointerdown", (e) => {
   chartEl.setPointerCapture(e.pointerId);
   cancelPanAnim();
-  drag = { x: e.clientX, pan: panX, moved: false };
+  drag = { x: e.clientX, pan: panX, moved: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
 });
 chartEl.addEventListener("pointermove", (e) => {
   if (drag) {
     const dx = e.clientX - drag.x;
     if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unpin(); }
+    drag.samples.push({ t: e.timeStamp, x: e.clientX });
+    while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
     if (drag.moved) { panX = clampPan(drag.pan + dx); drawWinProb(); }
   } else if (e.pointerType === "mouse" && !pinned) {
     selectIndex(indexAt(e.clientX), false); // hover preview, mouse only
@@ -418,10 +436,15 @@ chartEl.addEventListener("pointerup", (e) => {
     const pin = !(pinned && scrubIndex === i); // tapping the pinned point again unpins it
     selectIndex(i, pin);
     if (pin && i !== history.length - 1) panTo((history.length - 1 - i) * WP_STEP);
+  } else if (drag?.moved) {
+    // Release velocity from the last ~100ms of movement (zero if the finger rested before lifting).
+    const s = drag.samples, first = s[0], end = s[s.length - 1];
+    const fresh = e.timeStamp - end.t < 80 && end.t > first.t;
+    settle(fresh ? (end.x - first.x) / (end.t - first.t) : 0);
   }
   drag = null;
 });
-chartEl.addEventListener("pointercancel", () => { drag = null; });
+chartEl.addEventListener("pointercancel", () => { if (drag?.moved) settle(0); drag = null; });
 chartEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !drag) endScrub(); });
 chartEl.addEventListener("wheel", (e) => {
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // let vertical scrolling through
@@ -430,6 +453,9 @@ chartEl.addEventListener("wheel", (e) => {
   unpin();
   panX = clampPan(panX - e.deltaX);
   drawWinProb();
+  // The OS supplies its own momentum for wheel/trackpad scrolling; land on a node once it stops.
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => settle(0), 140);
 }, { passive: false });
 window.addEventListener("resize", () => drawWinProb());
 
