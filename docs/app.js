@@ -462,6 +462,10 @@ function updateWinProbText() {
   const e = history[i];
   const prev = i > 0 ? history[i - 1].p : null;
   $("wp-num").textContent = fmtPct(e.p);
+  // Inspecting the deciding event: the number takes its red or green, like the node's highlights.
+  const decided = game.isOver && i === last && (historyMode || scrubIndex !== null);
+  $("wp-num").classList.toggle("win", decided && game.won);
+  $("wp-num").classList.toggle("lose", decided && !game.won);
 
   const delta = $("wp-delta");
   let change = 0;

@@ -217,4 +217,5 @@ button.action[data-state="history"] .faces { opacity: 0; }
 #wp-svg .cursor-dot.win, #wp-svg .cursor-dot.lose { stroke: var(--result); fill: var(--result); }
 #wp-svg .cursor-dot.roll.win, #wp-svg .cursor-dot.roll.lose { fill: var(--bg); }
 .wp-ev.roll.sel.win, .wp-ev.roll.sel.lose { color: var(--result); }
+#winprob.history #wp-num.win, #winprob.history #wp-num.lose { color: var(--result); }
 .wp-ev.sel.win .mini, .wp-ev.sel.lose .mini { color: var(--result); box-shadow: 0 0 0 1.5px var(--result); }
