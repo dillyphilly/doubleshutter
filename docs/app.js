@@ -76,13 +76,15 @@ function roll() {
 }
 
 function newGame() {
+  const old = captureOldGame();
   game = new DoubleShutter();
   selection = [];
   shownRoll = null;
   history = [startEntry()];
   resetWinProbView();
   render();
-  drawWinProb();
+  if (old) startIntro(old);
+  else drawWinProb();
 }
 
 function requestNewGame() {
@@ -283,6 +285,84 @@ let tween = null;              // { t0, lo, hi, p }: where the current animation
 let tweenFrame = null;
 let shown = null;              // { lo, hi, p } as last drawn
 
+// New game: the old game fades out, then Now glides to the starting height while the new start
+// node slides out of it. All times are in ms from the start.
+const INTRO_FADE_MS = 150;
+const INTRO_GLIDE = { at: 150, dur: 200 };
+const INTRO_EMERGE = { at: 250, dur: 200 };
+let intro = null; // { t0, fromY, panned, ghost, labels }: what is left of the old game
+let introFrame = null;
+
+const easeOut = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+function cancelIntro() {
+  if (introFrame) cancelAnimationFrame(introFrame);
+  intro = introFrame = null;
+}
+
+// Copy what is on screen before the old game is thrown away.
+function captureOldGame() {
+  const svg = $("wp-svg");
+  const head = svg.querySelector(".head");
+  if (!head || history.length < 2) return null; // nothing was played, nothing to animate
+  const panned = panX !== 0;
+  const ghost = svgEl("g", {});
+  ghost.append(...[...svg.childNodes].map((n) => n.cloneNode(true)));
+  // Now persists through the animation. If scrolled back it is off center, so it fades with the rest.
+  if (!panned) ghost.querySelectorAll(".head, .pulse").forEach((el) => el.remove());
+  const labels = $("wp-labels").firstElementChild?.cloneNode(true);
+  return { fromY: +head.getAttribute("cy"), panned, ghost, labels };
+}
+
+function startIntro(old) {
+  intro = { ...old, t0: performance.now() };
+  const end = reducedMotion.matches ? 2 * INTRO_FADE_MS : INTRO_EMERGE.at + INTRO_EMERGE.dur;
+  const step = () => {
+    const done = performance.now() - intro.t0 >= end;
+    if (done) intro = null;
+    drawWinProb();
+    introFrame = done ? null : requestAnimationFrame(step);
+  };
+  drawWinProb();
+  introFrame = requestAnimationFrame(step);
+}
+
+// One frame of the new game animation. `toY` is the starting height and `startX` the start node's slot.
+function drawIntro(svg, { w, nowX, startX, toY, hasBaseline, baseY }) {
+  const t = performance.now() - intro.t0;
+  const still = reducedMotion.matches; // only fades: no glide, no slide
+  const fading = t < INTRO_FADE_MS;
+  const out = fading ? 1 - t / INTRO_FADE_MS : 0;
+  const glide = still ? (fading ? 0 : 1) : easeOut((t - INTRO_GLIDE.at) / INTRO_GLIDE.dur);
+  const emerge = still ? 1 : easeOut((t - INTRO_EMERGE.at) / INTRO_EMERGE.dur);
+  const y = intro.fromY + (toY - intro.fromY) * glide;
+  const scene = svgEl("g", { opacity: still && !fading ? easeOut((t - INTRO_FADE_MS) / INTRO_FADE_MS) : 1 });
+
+  if (fading) {
+    intro.ghost.setAttribute("opacity", out);
+    svg.append(intro.ghost);
+  } else {
+    if (hasBaseline) scene.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: baseY, y2: baseY }));
+    scene.append(svgEl("line", { class: "future", x1: nowX, x2: w, y1: y, y2: y }));
+    if (still || t >= INTRO_EMERGE.at) {
+      const sx = nowX + (startX - nowX) * emerge;
+      scene.append(svgEl("line", { class: "pending", x1: sx, x2: nowX, y1: y, y2: y }));
+      scene.append(svgEl("circle", { class: "pt shut", cx: sx, cy: y, r: 3.5 * wpScale }));
+    }
+  }
+  // Now, drawn last so the start node comes out from underneath it.
+  const now = svgEl("g", { opacity: intro.panned && fading ? 1 - out : 1 });
+  const pulse = svgEl("circle", { class: "pulse", cx: nowX, cy: y, r: 6 * wpScale });
+  pulse.style.animationDelay = `-${Math.round(performance.now() % 2000)}ms`;
+  now.append(pulse, svgEl("circle", { class: "head", cx: nowX, cy: y, r: 5.5 * wpScale }));
+  scene.append(now);
+  svg.append(scene);
+
+  if (fading && intro.labels) intro.labels.style.opacity = out;
+  $("wp-labels").replaceChildren(...(fading && intro.labels ? [intro.labels] : []));
+  updateWinProbText();
+}
+
 // Eased progress of the animation, 1 when there is none.
 function tweenProgress() {
   if (!tween) return 1;
@@ -392,6 +472,11 @@ function drawWinProb() {
   const lane = WP_BASE_LANE * wpScale;          // label lane sits above the plot
   const plotTop = lane + pad;
   const y = (p) => plotTop + (1 - (p - lo) / (hi - lo)) * (h - plotTop - pad);
+
+  if (intro) {
+    drawIntro(svg, { w, nowX, startX: x(0), toY: y(lastP), hasBaseline, baseY: y(0) });
+    return;
+  }
 
   if (hasBaseline) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
   const nowY = y(lastP); // nothing has changed since the last event
@@ -550,6 +635,7 @@ function unpin() {
 function resetWinProbView() {
   cancelPanAnim();
   cancelTween();
+  cancelIntro();
   historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
   const wasPanned = panX !== 0;
   scrubIndex = null; pinned = false; panX = 0;
@@ -563,7 +649,7 @@ let wheelTimer = null;
 chartEl.addEventListener("pointerdown", (e) => {
   chartEl.setPointerCapture(e.pointerId);
   cancelPanAnim();
-  if (tween) { cancelTween(); drawWinProb(); }
+  if (tween || intro) { cancelTween(); cancelIntro(); drawWinProb(); }
   drag = { x: e.clientX, pan: panX, moved: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
 });
 chartEl.addEventListener("pointermove", (e) => {
@@ -603,6 +689,7 @@ chartEl.addEventListener("wheel", (e) => {
   e.preventDefault();
   cancelPanAnim();
   cancelTween();
+  cancelIntro();
   unpin();
   enterHistory();
   panX = clampPan(panX - e.deltaX);
