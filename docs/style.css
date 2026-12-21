@@ -141,12 +141,23 @@ dialog button { min-height: 44px; }
 #wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
 #wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .pt.shut { fill: var(--accent); }
-#wp-svg .head { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); filter: drop-shadow(0 0 5px var(--accent)); }
-/* A roll is always an open dot, even while it is the newest point. */
-#wp-svg .head.roll { fill: var(--bg); }
-#wp-svg .head.win { fill: #4fd08a; stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
+/* "Now": a gold ring with a soft pulse, distinct from roll (open) and move (filled) dots. */
+#wp-svg .head { fill: var(--bg); stroke: var(--accent); stroke-width: calc(3px * var(--k)); filter: drop-shadow(0 0 5px var(--accent)); }
+#wp-svg .head.win { stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
 #wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
-#wp-svg .head.lose:not(.roll) { fill: #e0645c; }
+#wp-svg .pulse {
+  fill: none; stroke: var(--accent); stroke-width: calc(1.5px * var(--k));
+  transform-box: fill-box; transform-origin: center; animation: wp-pulse 2s ease-out infinite;
+}
+#wp-svg .pulse.win { stroke: #4fd08a; }
+#wp-svg .pulse.lose { stroke: #e0645c; }
+@keyframes wp-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  70%, 100% { transform: scale(2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #wp-svg .pulse { animation: none; opacity: 0; } }
+#wp-svg .pending { stroke: var(--accent); stroke-width: calc(2px * var(--k)); stroke-dasharray: 4 4; opacity: 0.6; }
+.wp-ev.pending { opacity: 0.5; }
 #wp-svg .cursor { stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot.roll { fill: var(--bg); }
@@ -187,13 +198,7 @@ dialog button { min-height: 44px; }
 .wp-ev.roll { color: var(--muted); }
 .wp-ev.roll.sel { color: var(--accent); }
 .wp-ev .mini { margin: 0; min-width: 1.35em; padding: 0 4px; font-size: calc(0.72rem * var(--k)); }
-.wp-ev .mini.more { background: transparent; color: var(--muted); padding: 0 2px; }
 .wp-ev.sel .mini { color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
-/* A selected move with many tiles shows them all, wrapped, over the top of the plot. */
-.wp-ev.open {
-  height: auto; min-height: calc(24px * var(--k)); flex-wrap: wrap; white-space: normal; z-index: 2;
-  padding: 2px 4px; background: #262c3b; border-radius: 8px; width: max-content;
-}
 
 /* ---- Time travel: scrolled back on the graph, the board shows that moment, read-only ---- */
 .tile.past { background: #2a3040; color: var(--muted); cursor: default; }

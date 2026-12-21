@@ -59,6 +59,8 @@ function onTile(row, index) {
     game.shut(selection);
     selection = [];
     record("shut", shut);
+  } else {
+    drawWinProb(); // show the picks so far above Now
   }
   render();
 }
@@ -97,11 +99,14 @@ function record(kind, tiles = null) {
   const oldPan = panX;
   resetWinProbView();
   panX = oldPan + WP_STEP;
+  holdNow = oldPan === 0;
   drawWinProb();
+  const hold = holdNow;
   panTo(0);
+  holdNow = hold && panAnim !== null; // panTo cancels any earlier glide, which clears the flag
 }
 
-const sumText = (tiles) => [...tiles].sort((p, q) => q.value - p.value).map((t) => t.value).join(" + ");
+const sumText = (tiles) => tiles.map((t) => t.value).join(" + ");
 
 function render() {
   const ev = historyMode ? history[viewIndex] : null;
@@ -114,7 +119,9 @@ function render() {
   for (const row of [0, 1]) {
     for (let col = 0; col < 9; col++) {
       const btn = buttons[row][col];
-      const value = visible[row][col];
+      // On a past move, a back tile that the move itself uncovered stays hidden; it appears on the next roll.
+      const uncovered = row === 1 && ghosts.has(`0:${col}`);
+      const value = uncovered ? 0 : visible[row][col];
       let state;
       if (value) {
         btn.textContent = value;
@@ -224,15 +231,19 @@ function rollBtn_faces() {
   return $("roll").querySelector(".faces");
 }
 
-// The event centered on the graph, from its scroll position.
+// The graph has one slot past the last event: "Now", the live position. So events are indices
+// 0..length-1 (all viewable in history) and Now is index `length`.
+const nowIndex = () => history.length;
+
+// The slot centered on the graph, from its scroll position.
 const centeredIndex = () => {
-  const last = history.length - 1;
-  return Math.min(last, Math.max(0, last - Math.round(panX / WP_STEP)));
+  const now = nowIndex();
+  return Math.min(now, Math.max(0, now - Math.round(panX / WP_STEP)));
 };
 
 // Called whenever the graph is redrawn: keeps the board in step with the centered event.
 function syncView() {
-  if (historyMode && viewOverride === null && centeredIndex() === history.length - 1) historyMode = false;
+  if (historyMode && viewOverride === null && centeredIndex() === nowIndex()) historyMode = false;
   const key = historyMode ? (viewOverride ?? centeredIndex()) : -1;
   if (key === viewKey) return;
   viewKey = key;
@@ -240,10 +251,11 @@ function syncView() {
   render();
 }
 
-// A user pan (drag, wheel, tap, coast) starts time travel; it ends when the graph is back on the latest event.
+// A user pan (drag, wheel, tap, coast) starts time travel; it ends when the graph is back on Now.
 // Passing a node index (a tap) shows that node's board immediately instead of waiting for the glide.
 function enterHistory(override = null) {
-  if (history.length > 1) { historyMode = true; viewOverride = override; }
+  historyMode = true;
+  viewOverride = override;
 }
 
 function returnToCurrent() {
@@ -253,12 +265,11 @@ function returnToCurrent() {
 
 // ---- Win chance sparkline -------------------------------------------------
 const SVGNS = "http://www.w3.org/2000/svg";
-const WP_BASE_STEP = 40; // horizontal px between events at phone-portrait width
+const WP_BASE_STEP = 80; // horizontal px between events at phone-portrait width
 let WP_STEP = WP_BASE_STEP;
 let wpScale = 1;        // grows with the chart width (landscape, tablets)
 const WP_BASE_LANE = 24; // height of the label lane above the plot
 const WP_BASE_PAD = 14; // vertical room so the biggest dot, its stroke and glow are never clipped
-const WP_MAX_INLINE_TILES = 3; // longer moves show two tiles and a "+N" chip until selected
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
 let scrubIndex = null;  // index being inspected, or null for "latest"
 let pinned = false;     // a tapped point stays selected until the next event
@@ -297,21 +308,13 @@ function miniTile(t) {
   return chip;
 }
 
-// The label above one node: the roll total, or the tiles that were shut.
+// The label above one node: the roll total, or the tiles that were shut, in the order they were picked.
+// A move is at most six tiles (1+1+2+2+3+3 = 12), which the node spacing has room for.
 function eventLabel(e, selected) {
   const el = document.createElement("div");
   el.className = `wp-ev ${e.kind}${selected ? " sel" : ""}`;
-  if (e.kind === "roll") { el.textContent = e.roll; return el; }
-  const tiles = [...e.tiles].sort((p, q) => q.value - p.value);
-  const collapse = tiles.length > WP_MAX_INLINE_TILES && !selected;
-  for (const t of collapse ? tiles.slice(0, 2) : tiles) el.append(miniTile(t));
-  if (collapse) {
-    const more = document.createElement("span");
-    more.className = "mini more";
-    more.textContent = `+${tiles.length - 2}`;
-    el.append(more);
-  }
-  if (selected && tiles.length > WP_MAX_INLINE_TILES) el.classList.add("open"); // wraps over the plot
+  if (e.kind === "roll") el.textContent = e.roll;
+  else el.append(...e.tiles.map(miniTile));
   return el;
 }
 
@@ -331,8 +334,10 @@ function drawWinProb() {
 
   const cx = w / 2;
   const last = history.length - 1;
-  const first = 0;
-  const x = (i) => cx + (i - last) * WP_STEP + panX;
+  const now = nowIndex();
+  const x = (i) => cx + (i - now) * WP_STEP + panX;
+  // Just after a new event, Now stays put at the center while the line shifts left behind it.
+  const nowX = holdNow ? cx : x(now);
   // Zoom the y-axis to the whole game so small swings are easy to see and panning never rescales it.
   const all = history.map((e) => e.p);
   let lo = Math.min(...all), hi = Math.max(...all);
@@ -348,27 +353,32 @@ function drawWinProb() {
   const y = (p) => plotTop + (1 - (p - lo) / (hi - lo)) * (h - plotTop - pad);
 
   if (lo === 0) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
-  if (x(last) < w) svg.append(svgEl("line", { class: "future", x1: x(last), x2: w, y1: y(history[last].p), y2: y(history[last].p) }));
+  const nowY = y(history[last].p); // nothing has changed since the last event
+  if (nowX < w) svg.append(svgEl("line", { class: "future", x1: nowX, x2: w, y1: nowY, y2: nowY }));
 
   const slide = svgEl("g", { class: "slide" });
   const pts = [];
-  for (let i = first; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
+  for (let i = 0; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
   if (pts.length > 1) {
     const bottom = h - pad;
     slide.append(svgEl("path", {
-      class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(first)},${bottom} Z`,
+      class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(0)},${bottom} Z`,
     }));
     slide.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
   }
-  // Rolls are hollow dots, completed moves are filled. Every point is a tappable node.
-  for (let i = first; i < last; i++) {
+  // Dashed run from the last event to Now.
+  slide.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
+  // Rolls are hollow dots, completed moves are filled. Every event is a tappable node.
+  for (let i = 0; i <= last; i++) {
     slide.append(svgEl("circle", {
       class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5 * wpScale,
     }));
   }
+  // Now: a ring with a soft pulse, green or red once the game is decided.
   const headClass = game.isOver ? (game.won ? "win" : "lose") : "";
-  const headKind = history[last].kind === "roll" ? "roll" : "";
-  slide.append(svgEl("circle", { class: `head ${headKind} ${headClass}`, cx: x(last), cy: y(history[last].p), r: 5 * wpScale }));
+  const pulse = svgEl("circle", { class: `pulse ${headClass}`, cx: nowX, cy: nowY, r: 6 * wpScale });
+  pulse.style.animationDelay = `-${Math.round(performance.now() % 2000)}ms`; // survives redraws
+  slide.append(pulse, svgEl("circle", { class: `head ${headClass}`, cx: nowX, cy: nowY, r: 5.5 * wpScale }));
   svg.append(slide);
 
   if (scrubIndex !== null) {
@@ -384,8 +394,14 @@ function drawWinProb() {
     if (x(i) < -WP_STEP * 2 || x(i) > w + WP_STEP * 2) continue;
     const el = eventLabel(history[i], i === scrubIndex);
     el.style.left = `${x(i)}px`;
-    // An expanded move wraps to roughly one step wide so it never covers its neighbors' labels.
-    if (el.classList.contains("open")) el.style.maxWidth = `${WP_STEP * 1.4}px`;
+    labels.append(el);
+  }
+  // Above Now: the tiles picked so far for the pending roll, drawn faintly until the move completes.
+  if (game.awaitingMove && selection.length) {
+    const el = document.createElement("div");
+    el.className = "wp-ev pending";
+    el.append(...selection.map(miniTile));
+    el.style.left = `${nowX}px`;
     labels.append(el);
   }
   $("wp-labels").replaceChildren(labels);
@@ -416,19 +432,19 @@ function updateWinProbText() {
     `Win chance ${fmtPct(e.p)}` + (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
 }
 
-const maxPan = () => Math.max(0, (history.length - 1) * WP_STEP);
+const maxPan = () => nowIndex() * WP_STEP;
 const clampPan = (v) => Math.min(maxPan(), Math.max(0, v));
 
-// The event nearest to a pointer x position.
+// The slot nearest to a pointer x position.
 function indexAt(clientX) {
   const rect = $("wp-chart").getBoundingClientRect();
-  const last = history.length - 1;
-  const raw = last + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP);
-  return Math.min(last, Math.max(0, raw));
+  const now = nowIndex();
+  const raw = now + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP);
+  return Math.min(now, Math.max(0, raw));
 }
 
 function selectIndex(i, pin) {
-  const next = i === history.length - 1 ? null : i;
+  const next = i === nowIndex() ? null : i; // Now is never "selected"
   if (next === scrubIndex && pin === pinned) return;
   scrubIndex = next;
   pinned = pin && next !== null;
@@ -443,7 +459,8 @@ function endScrub() {
 
 // Glide the graph so the pinned point sits at the center.
 let panAnim = null;
-function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; }
+let holdNow = false;
+function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; holdNow = false; }
 function panTo(target, dur = 260, done = null) {
   cancelPanAnim();
   target = clampPan(target);
@@ -455,6 +472,7 @@ function panTo(target, dur = 260, done = null) {
     drawWinProb();
     if (t < 1) { panAnim = requestAnimationFrame(step); return; }
     panAnim = null;
+    holdNow = false;
     done?.();
   };
   panAnim = requestAnimationFrame(step);
@@ -465,10 +483,10 @@ function panTo(target, dur = 260, done = null) {
 const MOMENTUM_MS = 300; // how long a release velocity "carries"
 function settle(velocity) {
   enterHistory();
-  const last = history.length - 1;
+  const now = nowIndex();
   const projected = clampPan(panX + velocity * MOMENTUM_MS);
-  const idx = Math.min(last, Math.max(0, last - Math.round(projected / WP_STEP)));
-  const target = (last - idx) * WP_STEP;
+  const idx = Math.min(now, Math.max(0, now - Math.round(projected / WP_STEP)));
+  const target = (now - idx) * WP_STEP;
   // A cubic ease-out starts at 3*distance/duration, so this matches the finger's release speed.
   const dur = Math.min(900, Math.max(260, (3 * Math.abs(target - panX)) / Math.max(Math.abs(velocity), 0.5)));
   panTo(target, dur, () => selectIndex(idx, true));
@@ -512,13 +530,13 @@ chartEl.addEventListener("pointermove", (e) => {
 chartEl.addEventListener("pointerup", (e) => {
   if (drag && !drag.moved) {
     const i = indexAt(e.clientX);
-    if (i === history.length - 1 && (historyMode || panX !== 0)) { drag = null; returnToCurrent(); return; }
+    if (i === nowIndex() && (historyMode || panX !== 0)) { drag = null; returnToCurrent(); return; }
     const pin = !(pinned && scrubIndex === i); // tapping the pinned point again unpins it
     selectIndex(i, pin);
-    if (pin && i !== history.length - 1) {
+    if (pin && i !== nowIndex()) {
       enterHistory(i);
       syncView(); // show that node's board right away, not a frame later
-      panTo((history.length - 1 - i) * WP_STEP, 260, () => { viewOverride = null; });
+      panTo((nowIndex() - i) * WP_STEP, 260, () => { viewOverride = null; });
     }
   } else if (drag?.moved) {
     // Release velocity from the last ~100ms of movement (zero if the finger rested before lifting).
