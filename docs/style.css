@@ -141,22 +141,18 @@ dialog button { min-height: 44px; }
 #wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
 #wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .pt.shut { fill: var(--accent); }
-/* "Now": a gold ring with a soft pulse, distinct from roll (open) and move (filled) dots. */
-#wp-svg .head { fill: var(--bg); stroke: var(--accent); stroke-width: calc(3px * var(--k)); filter: drop-shadow(0 0 5px var(--accent)); }
-#wp-svg .head.win { stroke: #4fd08a; filter: drop-shadow(0 0 5px #4fd08a); }
-#wp-svg .head.lose { stroke: #e0645c; filter: drop-shadow(0 0 5px #e0645c); }
+/* "Now": a gray ring with a soft pulse, distinct from roll (open) and move (filled) dots. */
+#wp-svg .head { fill: var(--bg); stroke: var(--muted); stroke-width: calc(3px * var(--k)); }
 #wp-svg .pulse {
-  fill: none; stroke: var(--accent); stroke-width: calc(1.5px * var(--k));
+  fill: none; stroke: var(--muted); stroke-width: calc(1.5px * var(--k));
   transform-box: fill-box; transform-origin: center; animation: wp-pulse 2s ease-out infinite;
 }
-#wp-svg .pulse.win { stroke: #4fd08a; }
-#wp-svg .pulse.lose { stroke: #e0645c; }
 @keyframes wp-pulse {
   0% { transform: scale(1); opacity: 0.7; }
   70%, 100% { transform: scale(2); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #wp-svg .pulse { animation: none; opacity: 0; } }
-#wp-svg .pending { stroke: var(--accent); stroke-width: calc(2px * var(--k)); stroke-dasharray: 4 4; opacity: 0.6; }
+#wp-svg .pending { stroke: var(--muted); stroke-width: calc(2px * var(--k)); stroke-dasharray: 4 4; opacity: 0.6; }
 .wp-ev.pending { opacity: 0.5; }
 #wp-svg .cursor { stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
 #wp-svg .cursor-dot { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
@@ -211,3 +207,14 @@ button.action[data-state="history"] {
 button.action[data-state="history"] .label { opacity: 1; }
 button.action[data-state="history"] .faces { opacity: 0; }
 #winprob.history #wp-num { color: var(--accent); }
+
+/* The deciding event once the game is over: same shape and size as any node (open roll, filled
+   move), in red or green, including its selection cursor and label highlight. */
+.win { --result: #4fd08a; }
+.lose { --result: #e0645c; }
+#wp-svg .pt.win, #wp-svg .pt.lose, #wp-svg .cursor.win, #wp-svg .cursor.lose { stroke: var(--result); }
+#wp-svg .pt.shut.win, #wp-svg .pt.shut.lose { fill: var(--result); }
+#wp-svg .cursor-dot.win, #wp-svg .cursor-dot.lose { stroke: var(--result); fill: var(--result); }
+#wp-svg .cursor-dot.roll.win, #wp-svg .cursor-dot.roll.lose { fill: var(--bg); }
+.wp-ev.roll.sel.win, .wp-ev.roll.sel.lose { color: var(--result); }
+.wp-ev.sel.win .mini, .wp-ev.sel.lose .mini { color: var(--result); box-shadow: 0 0 0 1.5px var(--result); }

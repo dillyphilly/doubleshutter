@@ -97,7 +97,9 @@ function record(kind, tiles = null) {
   // and one pan animation glides to the new latest value, whether or not the graph was scrolled
   // back. The line and the label lane are redrawn together on every frame, so they can't drift.
   const oldPan = panX;
+  const from = shown;
   resetWinProbView();
+  if (from) startTween(from);
   panX = oldPan + WP_STEP;
   holdNow = oldPan === 0;
   drawWinProb();
@@ -275,6 +277,37 @@ let scrubIndex = null;  // index being inspected, or null for "latest"
 let pinned = false;     // a tapped point stays selected until the next event
 let panX = 0;           // how far the graph is dragged back toward the start, in px
 
+// After each event the newest node travels to its value while the y-axis rescales with it.
+const TWEEN_MS = 260;          // matches the sideways glide
+let tween = null;              // { t0, lo, hi, p }: where the current animation started
+let tweenFrame = null;
+let shown = null;              // { lo, hi, p } as last drawn
+
+// Eased progress of the animation, 1 when there is none.
+function tweenProgress() {
+  if (!tween) return 1;
+  const t = Math.min(1, Math.max(0, (performance.now() - tween.t0) / TWEEN_MS));
+  return 1 - (1 - t) ** 3;
+}
+
+function cancelTween() {
+  if (tweenFrame) cancelAnimationFrame(tweenFrame);
+  tween = tweenFrame = null;
+}
+
+function startTween(from) {
+  cancelTween();
+  if (reducedMotion.matches) return;
+  tween = { ...from, t0: performance.now() };
+  const step = () => {
+    const done = performance.now() - tween.t0 >= TWEEN_MS;
+    if (done) tween = null;
+    if (!panAnim) drawWinProb(); // a running glide already redraws every frame
+    tweenFrame = done ? null : requestAnimationFrame(step);
+  };
+  tweenFrame = requestAnimationFrame(step);
+}
+
 const svgEl = (name, attrs = {}) => {
   const el = document.createElementNS(SVGNS, name);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -347,18 +380,26 @@ function drawWinProb() {
   // Keep the axis inside 0-100% so a 0% (or 100%) result rests exactly on the baseline.
   if (lo < 0) { hi -= lo; lo = 0; }
   if (hi > 1) { lo -= hi - 1; hi = 1; }
+  const hasBaseline = lo === 0;
+  // Mid-animation, the axis and the newest node are part-way from where they were.
+  const k = tweenProgress();
+  const lerp = (from, to) => from + (to - from) * k;
+  let lastP = history[last].p;
+  if (tween) { lo = lerp(tween.lo, lo); hi = lerp(tween.hi, hi); lastP = lerp(tween.p, lastP); }
+  shown = { lo, hi, p: lastP };
+  const pAt = (i) => (i === last ? lastP : history[i].p);
   const pad = WP_BASE_PAD * wpScale;
   const lane = WP_BASE_LANE * wpScale;          // label lane sits above the plot
   const plotTop = lane + pad;
   const y = (p) => plotTop + (1 - (p - lo) / (hi - lo)) * (h - plotTop - pad);
 
-  if (lo === 0) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
-  const nowY = y(history[last].p); // nothing has changed since the last event
+  if (hasBaseline) svg.append(svgEl("line", { class: "base", x1: 0, x2: w, y1: y(0), y2: y(0) }));
+  const nowY = y(lastP); // nothing has changed since the last event
   if (nowX < w) svg.append(svgEl("line", { class: "future", x1: nowX, x2: w, y1: nowY, y2: nowY }));
 
   const slide = svgEl("g", { class: "slide" });
   const pts = [];
-  for (let i = 0; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(history[i].p).toFixed(1)}`);
+  for (let i = 0; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(pAt(i)).toFixed(1)}`);
   if (pts.length > 1) {
     const bottom = h - pad;
     slide.append(svgEl("path", {
@@ -369,22 +410,24 @@ function drawWinProb() {
   // Dashed run from the last event to Now.
   slide.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
   // Rolls are hollow dots, completed moves are filled. Every event is a tappable node.
+  // Once the game is decided, the final event is colored red (loss) or green (win), selected or not.
+  const result = (i) => (game.isOver && i === last ? (game.won ? "win" : "lose") : "");
   for (let i = 0; i <= last; i++) {
+    const kind = history[i].kind === "roll" ? "" : "shut";
     slide.append(svgEl("circle", {
-      class: `pt ${history[i].kind === "roll" ? "" : "shut"}`, cx: x(i), cy: y(history[i].p), r: 3.5 * wpScale,
+      class: `pt ${kind} ${result(i)}`, cx: x(i), cy: y(pAt(i)), r: 3.5 * wpScale,
     }));
   }
-  // Now: a ring with a soft pulse, green or red once the game is decided.
-  const headClass = game.isOver ? (game.won ? "win" : "lose") : "";
-  const pulse = svgEl("circle", { class: `pulse ${headClass}`, cx: nowX, cy: nowY, r: 6 * wpScale });
+  // Now: always a gray ring with a soft pulse, so it never reads as a past or final event.
+  const pulse = svgEl("circle", { class: "pulse", cx: nowX, cy: nowY, r: 6 * wpScale });
   pulse.style.animationDelay = `-${Math.round(performance.now() % 2000)}ms`; // survives redraws
-  slide.append(pulse, svgEl("circle", { class: `head ${headClass}`, cx: nowX, cy: nowY, r: 5.5 * wpScale }));
+  slide.append(pulse, svgEl("circle", { class: "head", cx: nowX, cy: nowY, r: 5.5 * wpScale }));
   svg.append(slide);
 
   if (scrubIndex !== null) {
     const i = scrubIndex;
-    svg.append(svgEl("line", { class: "cursor", x1: x(i), x2: x(i), y1: lane, y2: h }));
-    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
+    svg.append(svgEl("line", { class: `cursor ${result(i)}`, x1: x(i), x2: x(i), y1: lane, y2: h }));
+    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""} ${result(i)}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
   }
 
   // Labels above each node (the start node has none).
@@ -393,6 +436,7 @@ function drawWinProb() {
   for (let i = 1; i <= last; i++) {
     if (x(i) < -WP_STEP * 2 || x(i) > w + WP_STEP * 2) continue;
     const el = eventLabel(history[i], i === scrubIndex);
+    if (result(i)) el.classList.add(result(i));
     el.style.left = `${x(i)}px`;
     labels.append(el);
   }
@@ -501,6 +545,7 @@ function unpin() {
 // A new event always snaps back to the latest value and clears any selection.
 function resetWinProbView() {
   cancelPanAnim();
+  cancelTween();
   historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
   const wasPanned = panX !== 0;
   scrubIndex = null; pinned = false; panX = 0;
@@ -514,6 +559,7 @@ let wheelTimer = null;
 chartEl.addEventListener("pointerdown", (e) => {
   chartEl.setPointerCapture(e.pointerId);
   cancelPanAnim();
+  if (tween) { cancelTween(); drawWinProb(); }
   drag = { x: e.clientX, pan: panX, moved: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
 });
 chartEl.addEventListener("pointermove", (e) => {
@@ -552,6 +598,7 @@ chartEl.addEventListener("wheel", (e) => {
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // let vertical scrolling through
   e.preventDefault();
   cancelPanAnim();
+  cancelTween();
   unpin();
   enterHistory();
   panX = clampPan(panX - e.deltaX);
