@@ -12,6 +12,12 @@ const snapshot = () => ({ board: game.board.map((r) => [...r]), dice: [...game.d
 const startEntry = () => ({ p: winChanceBefore(game), kind: "start", turn: 0, ...snapshot() });
 let history = [startEntry()];
 
+// Training mode shows the win chance graph, the feedback on weak moves and undo/revert. It is chosen
+// before the first roll and locked for the rest of that game.
+let training = false;
+try { training = localStorage.getItem("ds-training") === "1"; } catch { /* storage unavailable */ }
+const trainingLocked = () => game.rolls.length > 0; // the rolls survive a restart, so the lock does too
+
 // Time travel: while the graph is scrolled back, the board shows that event's position, read-only.
 let historyMode = false;
 let viewIndex = null;   // event shown on the board while in history mode
@@ -156,7 +162,7 @@ function onTile(row, index) {
     record("shut", shut);
     // The roll's win chance assumes the best tiles, so any drop means a better move existed.
     const [before, after] = history.slice(-2);
-    if (after.p < before.p) dropDelta(before.p, after.p);
+    if (training && after.p < before.p) dropDelta(before.p, after.p);
   } else {
     drawWinProb(); // show the picks so far above Now
   }
@@ -301,6 +307,7 @@ function render() {
 }
 
 function paintBoard() {
+  $("train").setAttribute("aria-disabled", trainingLocked());
   const ev = historyMode ? history[viewIndex] : null;
   const board = ev ? ev.board : game.board;
   const visible = DoubleShutter.visibleFrom(board);
@@ -506,7 +513,7 @@ function cancelIntro() {
 function captureOldGame() {
   const svg = $("wp-svg");
   const head = svg.querySelector(".head");
-  if (!head || history.length < 2) return null; // nothing was played, nothing to animate
+  if (!training || !head || history.length < 2) return null; // nothing to see, nothing to animate
   const panned = panX !== 0;
   const ghost = svgEl("g", {});
   ghost.append(...[...svg.childNodes].map((n) => n.cloneNode(true)));
@@ -1061,11 +1068,44 @@ for (const [id, dir] of [["wp-prev", -1], ["wp-next", 1]]) {
 for (const type of ["pointerup", "pointercancel", "blur", "keyup"]) window.addEventListener(type, release);
 window.addEventListener("keydown", (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector("dialog[open]")) return;
-  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if (!training || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
   e.preventDefault();
   stepping = true;
   stepNode(e.key === "ArrowLeft" ? -1 : 1);
 });
+
+function showTraining() {
+  document.body.classList.toggle("no-training", !training);
+  $("train").setAttribute("aria-pressed", training);
+}
+
+// A few words beside the cap, gone again shortly.
+function trainNote(text) {
+  const note = $("train-note");
+  note.textContent = text;
+  note.getAnimations().forEach((a) => a.cancel());
+  note.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 1400);
+}
+
+function toggleTraining() {
+  if (trainingLocked()) return trainNote("Locked");
+  const before = $("board").getBoundingClientRect().top;
+  training = !training;
+  try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
+  cancelIntro();
+  showTraining();
+  drawWinProb();
+  trainNote(training ? "Training on" : "Training off");
+  if (reducedMotion.matches) return;
+  // The group re-centers as the graph comes or goes: glide there instead of jumping.
+  const moved = before - $("board").getBoundingClientRect().top;
+  for (const id of ["status-row", "board", "slot", "hint"]) {
+    $(id).animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }],
+      { duration: TWEEN_MS, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
+  }
+  if (training) $("winprob").animate([{ opacity: 0 }, { opacity: 1 }], TWEEN_MS);
+}
+$("train").addEventListener("click", toggleTraining);
 
 // Show the build number (the ?v= on this script's URL) so a phone can confirm it loaded the latest files.
 $("version").textContent = `v${new URL(import.meta.url).searchParams.get("v") ?? "dev"}`;
@@ -1085,5 +1125,6 @@ try {
   }
 } catch { /* storage unavailable: skip the auto-open */ }
 
+showTraining();
 render();
 drawWinProb();

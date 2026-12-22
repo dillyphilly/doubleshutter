@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=52">
 </head>
-<body>
+<body class="no-training">
   <header>
     <button id="new" class="icon" aria-label="New game">↻</button>
     <div class="title">
@@ -18,7 +18,11 @@
 
   <main>
     <div id="play">
-      <p id="status" aria-live="polite"></p>
+      <div id="status-row">
+        <p id="status" aria-live="polite"></p>
+        <span id="train-note" role="status"></span>
+        <button type="button" id="train" aria-label="Training mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3.5 3 8.5 3 12 0v-4.5"/><path d="M22 9v6"/></svg></button>
+      </div>
       <div id="board" role="group" aria-label="Game board"></div>
       <!-- One persistent button: the label fades out and the dice roll in, in place. -->
       <div id="slot">
@@ -46,6 +50,7 @@
       <li>Tap tiles that add up to your roll. The move happens as soon as your selection matches.</li>
       <li>Shutting a bottom tile reveals the top tile in its column.</li>
       <li>Shut every tile to win. If no combination matches your roll, the game ends.</li>
+      <li><b>Training mode</b> (the cap) shows win chances, move feedback and undo. Set it before your first roll.</li>
       <li><b>Score:</b> remaining tiles joined left to right into one number
           (2, 5 and 9 left = 259). Lower is better; 0 shuts the box.</li>
     </ul>
@@ -61,6 +66,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=74"></script>
+  <script type="module" src="app.js?v=75"></script>
 </body>
 </html>

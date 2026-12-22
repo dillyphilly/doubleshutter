@@ -50,11 +50,24 @@ main {
   flex: 1; display: flex; flex-direction: column; justify-content: center;
   padding-bottom: 24px;
 }
-#status { height: 1.4rem; margin: 0 0 var(--status-gap); font-size: 1rem; }
+#status-row { position: relative; margin-bottom: var(--status-gap); }
+#status { height: 1.4rem; margin: 0; font-size: 1rem; }
 #status.chip {
   width: fit-content; margin-inline: auto; padding: 0 12px; border-radius: 999px; background: #2a3040;
   font-size: 0.85rem; font-weight: 600; line-height: 1.4rem; white-space: nowrap;
 }
+
+/* Training mode: the cap sits on the status row, flush with the board's right edge. */
+#train, #train-note { position: absolute; top: 50%; transform: translateY(-50%); }
+#train {
+  right: 0; width: 44px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: flex-end;
+  background: transparent; color: var(--muted);
+}
+#train svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#train[aria-pressed="true"] { color: var(--accent); }
+#train[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+#train-note { right: 40px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; opacity: 0; pointer-events: none; }
+.no-training #wp-prev, .no-training #wp-next, .no-training #winprob { display: none; }
 
 /* Two rows of nine; the top row only shows tiles revealed by a shut bottom tile. */
 #board { display: grid; gap: 6px; }
