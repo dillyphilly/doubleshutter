@@ -1,4 +1,5 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=6";
+import { celebrate } from "./celebrate.js?v=3";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -167,7 +168,10 @@ function onTile(row, index) {
     drawWinProb(); // show the picks so far above Now
   }
   render();
+  if (game.won) celebrateWin();
 }
+
+const celebrateWin = () => celebrate({ turns: game.turnCount, training });
 
 function roll() {
   if (reverting) return;
@@ -1173,6 +1177,7 @@ function playRarestWin() {
   }
   render();
   drawWinProb();
+  celebrateWin();
 }
 
 const rulesBtn = $("rules-btn");
