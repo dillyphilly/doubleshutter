@@ -19,7 +19,7 @@ header {
 }
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
 /* The title stays centered; the version chip hangs off its right edge. */
-.title { position: relative; justify-self: center; }
+.title { grid-column: 2; position: relative; justify-self: center; }
 .version {
   position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px;
   padding: 1px 8px; border-radius: 999px; background: #2a3040; color: var(--muted);
@@ -51,22 +51,24 @@ main {
   padding-bottom: 24px;
 }
 #status-row { position: relative; margin-bottom: var(--status-gap); }
-#status { height: 1.4rem; margin: 0; font-size: 1rem; }
+#status { height: 1.6rem; margin: 0; font-size: 0.9rem; line-height: 1.6rem; }
 #status.chip {
   width: fit-content; margin-inline: auto; padding: 0 12px; border-radius: 999px; background: #2a3040;
-  font-size: 0.85rem; font-weight: 600; line-height: 1.4rem; white-space: nowrap;
+  font-weight: 600; white-space: nowrap;
 }
 
-/* Training mode: the cap sits on the status row, flush with the board's right edge. */
-#train, #train-note { position: absolute; top: 50%; transform: translateY(-50%); }
-#train {
-  right: 0; width: 44px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: flex-end;
+/* New game and training mode flank the turn chip, each centered under its end of the header. */
+#new, #train, #train-note { position: absolute; top: 50%; transform: translateY(-50%); }
+#new, #train {
+  width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center;
   background: transparent; color: var(--muted);
 }
-#train svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#new { left: 0; }
+#train { right: 0; }
+#new svg, #train svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #train[aria-pressed="true"] { color: var(--accent); }
 #train[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-#train-note { right: 40px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; opacity: 0; pointer-events: none; }
+#train-note { right: 48px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; opacity: 0; pointer-events: none; }
 .no-training #wp-prev, .no-training #wp-next, .no-training #winprob { display: none; }
 
 /* Two rows of nine; the top row only shows tiles revealed by a shut bottom tile. */

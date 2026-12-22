@@ -1151,7 +1151,6 @@ function toggleTraining() {
   training = !training;
   try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
   cancelIntro();
-  trainNote(training ? "Training on" : "Training off");
   animateTraining();
 }
 $("train").addEventListener("click", toggleTraining);
