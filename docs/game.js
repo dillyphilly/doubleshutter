@@ -180,3 +180,53 @@ export function winChanceAfterRoll(game) {
   const states = columnStates(game);
   return afterRoll(states, openTiles(states), game.currentRoll);
 }
+
+// ---- Rarest win ------------------------------------------------------------
+// The winning game whose dice are least likely to come up. Choices don't count against it: any
+// legal move may be taken, so it prefers many small moves on long-shot rolls.
+const rarestMemo = new Map();
+
+function rarest(states) {
+  const key = stateKey(states);
+  if (rarestMemo.has(key)) return rarestMemo.get(key);
+  const tiles = openTiles(states);
+  let best = { p: tiles.length ? Infinity : 1 }; // Infinity: no way to win from here
+  const two = tiles.reduce((a, t) => a + t.value, 0) > SINGLE_DIE_THRESHOLD;
+  const next = [...states];
+  const cols = [];
+  const walk = (roll, start, remaining) => {
+    if (remaining === 0) {
+      const p = (two ? TWO_DICE_WAYS[roll] / 36 : 1 / 6) * rarest(next).p;
+      if (p < best.p) best = { p, roll, cols: [...cols] };
+      return;
+    }
+    for (let i = start; i < tiles.length && tiles[i].value <= remaining; i++) {
+      const { col, value } = tiles[i];
+      next[col] += 1;
+      cols.push(col);
+      walk(roll, i + 1, remaining - value);
+      cols.pop();
+      next[col] -= 1;
+    }
+  };
+  if (tiles.length) {
+    for (let roll = two ? 2 : 1; roll <= (two ? 12 : 6); roll++) walk(roll, 0, roll);
+  }
+  rarestMemo.set(key, best);
+  return best;
+}
+
+/** The turns of the rarest winning game from the start: [{ roll, tiles: [{row, index, value}] }]. */
+export function rarestWin() {
+  const states = Array(BOARD_SIZE).fill(0);
+  const turns = [];
+  while (openTiles(states).length) {
+    const { roll, cols } = rarest(states);
+    const tiles = cols.map((col) => ({
+      row: states[col], index: col, value: states[col] === 0 ? col + 1 : BOARD_SIZE - col,
+    }));
+    for (const col of cols) states[col] += 1;
+    turns.push({ roll, tiles });
+  }
+  return turns;
+}

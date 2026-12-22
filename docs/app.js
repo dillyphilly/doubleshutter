@@ -1,4 +1,4 @@
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=5";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=6";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -193,13 +193,6 @@ function newGame() {
   else drawWinProb();
 }
 
-function requestNewGame() {
-  if (game.turnCount > 0 && !game.isOver) {
-    $("confirm-new").returnValue = "";
-    $("confirm-new").showModal();
-  } else newGame();
-}
-
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
   history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles, ...snapshot() });
@@ -308,6 +301,7 @@ function render() {
 
 function paintBoard() {
   $("train").setAttribute("aria-disabled", trainingLocked());
+  $("new").disabled = !trainingLocked(); // nothing has been rolled, so this game is already new
   const ev = historyMode ? history[viewIndex] : null;
   const board = ev ? ev.board : game.board;
   const visible = DoubleShutter.visibleFrom(board);
@@ -1138,16 +1132,8 @@ function animateTraining() {
   trainFrame = requestAnimationFrame(step);
 }
 
-// A few words beside the cap, gone again shortly.
-function trainNote(text) {
-  const note = $("train-note");
-  note.textContent = text;
-  note.getAnimations().forEach((a) => a.cancel());
-  note.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 1400);
-}
-
 function toggleTraining() {
-  if (trainingLocked()) return trainNote("Locked");
+  if (trainingLocked()) return;
   training = !training;
   try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
   cancelIntro();
@@ -1159,11 +1145,46 @@ $("train").addEventListener("click", toggleTraining);
 $("version").textContent = `v${new URL(import.meta.url).searchParams.get("v") ?? "dev"}`;
 
 $("roll").addEventListener("click", roll);
-$("new").addEventListener("click", requestNewGame);
-$("confirm-new").addEventListener("close", () => {
-  if ($("confirm-new").returnValue === "ok") newGame();
+$("new").addEventListener("click", newGame);
+
+// Easter egg: holding the ? for three seconds plays out the rarest possible winning game.
+const EGG_HOLD_MS = 3000;
+let eggTimer = null;
+let eggPlayed = false; // the hold that played it must not also open the rules
+
+function playRarestWin() {
+  eggPlayed = true;
+  clearDrop();
+  game = new DoubleShutter();
+  selection = [];
+  shownRoll = null;
+  history = [startEntry()];
+  resetWinProbView();
+  const entry = (kind, p, roll, tiles) => ({ p, kind, turn: game.turnCount, roll, tiles, ...snapshot() });
+  for (const { roll, tiles } of rarestWin()) {
+    // Any faces that add up to the roll will do; a single die ignores the second one.
+    const faces = [1, 2, 3, 4, 5, 6].filter((a) => game.diceToRoll === 1 ? a === roll : roll - a >= 1 && roll - a <= 6);
+    const first = faces[Math.floor(Math.random() * faces.length)];
+    game.rolls.push([first, game.diceToRoll === 1 ? 1 : roll - first]);
+    game.roll();
+    history.push(entry("roll", winChanceAfterRoll(game), roll, null));
+    game.shut(tiles);
+    history.push(entry("shut", winChanceBefore(game), null, tiles));
+  }
+  render();
+  drawWinProb();
+}
+
+const rulesBtn = $("rules-btn");
+const cancelEgg = () => clearTimeout(eggTimer);
+rulesBtn.addEventListener("pointerdown", (e) => {
+  eggPlayed = false;
+  cancelEgg();
+  if (e.button === 0) eggTimer = setTimeout(playRarestWin, EGG_HOLD_MS);
 });
-$("rules-btn").addEventListener("click", () => $("rules").showModal());
+for (const type of ["pointerup", "pointerleave", "pointercancel"]) rulesBtn.addEventListener(type, cancelEgg);
+rulesBtn.addEventListener("contextmenu", (e) => e.preventDefault()); // long press
+rulesBtn.addEventListener("click", (e) => { if (!eggPlayed || e.detail === 0) $("rules").showModal(); });
 
 // Show the rules automatically on a first visit.
 try {

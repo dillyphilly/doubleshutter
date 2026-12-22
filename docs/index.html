@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=56">
+  <link rel="stylesheet" href="style.css?v=60">
 </head>
 <body class="no-training">
   <header>
@@ -20,7 +20,6 @@
       <div id="status-row">
         <button type="button" id="new" aria-label="New game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v4.5h-4.5"/></svg></button>
         <p id="status" aria-live="polite"></p>
-        <span id="train-note" role="status"></span>
         <button type="button" id="train" aria-label="Training mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3.5 3 8.5 3 12 0v-4.5"/><path d="M22 9v6"/></svg></button>
       </div>
       <div id="board" role="group" aria-label="Game board"></div>
@@ -57,15 +56,6 @@
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 
-  <dialog id="confirm-new">
-    <h2>Start a new game?</h2>
-    <p>Your current game will be lost.</p>
-    <form method="dialog" class="dialog-buttons">
-      <button value="cancel">Keep playing</button>
-      <button value="ok" class="primary">New game</button>
-    </form>
-  </dialog>
-
-  <script type="module" src="app.js?v=79"></script>
+  <script type="module" src="app.js?v=83"></script>
 </body>
 </html>

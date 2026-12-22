@@ -29,12 +29,8 @@ h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
   width: 44px; height: 44px; padding: 0; border-radius: 50%;
   background: transparent; color: var(--muted); font-size: 1.4rem;
 }
-/* Hover only where a real pointer exists; iOS keeps :hover "stuck" after a tap. */
-@media (hover: hover) {
-  .icon:hover { color: var(--fg); background: #2a3040; }
-}
-/* Touch feedback that clears the moment the finger lifts. */
-.icon:active { color: var(--fg); background: #2a3040; }
+/* A long hold on the ? must not select text, open a menu or turn into a scroll. */
+#rules-btn { touch-action: none; -webkit-touch-callout: none; }
 
 /* Top-aligned with fixed-height rows below, so nothing moves when dice or hints appear. */
 main {
@@ -58,17 +54,17 @@ main {
 }
 
 /* New game and training mode flank the turn chip, each centered under its end of the header. */
-#new, #train, #train-note { position: absolute; top: 50%; transform: translateY(-50%); }
+#new, #train { position: absolute; top: 50%; transform: translateY(-50%); }
 #new, #train {
   width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center;
   background: transparent; color: var(--muted);
 }
 #new { left: 0; }
+#new:disabled { opacity: 0.35; cursor: default; } /* nothing to restart yet */
 #train { right: 0; }
 #new svg, #train svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #train[aria-pressed="true"] { color: var(--accent); }
 #train[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-#train-note { right: 48px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; opacity: 0; pointer-events: none; }
 .no-training #wp-prev, .no-training #wp-next, .no-training #winprob { display: none; }
 
 /* Two rows of nine; the top row only shows tiles revealed by a shut bottom tile. */
@@ -143,7 +139,6 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog button { min-height: 44px; }
-.dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* ---- Win chance sparkline ---- */
 /* Set from JS: --k is the width scale (1 on a portrait phone, up to 2 on wide screens); --g is --k
