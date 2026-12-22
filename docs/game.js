@@ -15,6 +15,7 @@ export class DoubleShutter {
     this.turnCount = 0;
     this.dice = [];
     this.finalScore = null;
+    this.rolls = []; // both dice for each turn, kept so a reverted turn rolls the same again
   }
 
   get currentRoll() { return this.dice.reduce((a, b) => a + b, 0); }
@@ -26,9 +27,20 @@ export class DoubleShutter {
   roll() {
     if (this.isOver || this.dice.length) throw new Error("Cannot roll right now.");
     this.turnCount += 1;
-    this.dice = Array.from({ length: this.diceToRoll }, () => 1 + Math.floor(Math.random() * 6));
+    // Both dice are drawn even when only one is used: a different line of play may need the second.
+    const die = () => 1 + Math.floor(Math.random() * 6);
+    const pair = (this.rolls[this.turnCount - 1] ??= [die(), die()]);
+    this.dice = pair.slice(0, this.diceToRoll);
     if (this.moveOptions().length === 0) this.finalScore = this.score();
     return this.dice;
+  }
+
+  // Go back to a saved position ({board, dice, turn}) from earlier in this game.
+  restore({ board, dice, turn }) {
+    this.board = board.map((r) => [...r]);
+    this.dice = [...dice];
+    this.turnCount = turn;
+    this.finalScore = null;
   }
 
   // tiles: [{row, index}]

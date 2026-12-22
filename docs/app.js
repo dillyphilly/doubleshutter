@@ -1,4 +1,4 @@
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=4";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=5";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -128,7 +128,8 @@ function onTile(row, index) {
 }
 
 function roll() {
-  if (historyMode) return returnToCurrent();
+  if (reverting) return;
+  if (historyMode) return revertIndex() === null ? returnToCurrent() : revert(revertIndex());
   if (game.isOver) return newGame();
   if (game.dice.length) return;
   selection = [];
@@ -150,8 +151,10 @@ function newGame() {
 }
 
 function requestNewGame() {
-  if (game.turnCount > 0 && !game.isOver) $("confirm-new").showModal();
-  else newGame();
+  if (game.turnCount > 0 && !game.isOver) {
+    $("confirm-new").returnValue = "";
+    $("confirm-new").showModal();
+  } else newGame();
 }
 
 function record(kind, tiles = null) {
@@ -171,6 +174,77 @@ function record(kind, tiles = null) {
   panTo(0);
   holdNow = hold && panAnim !== null; // panTo cancels any earlier glide, which clears the flag
 }
+
+// ---- Revert ----------------------------------------------------------------
+// Reverting goes back to a turn's roll, before any tiles were picked (or to the very start), and
+// drops everything after it. The dice are remembered, so only the choices can turn out differently.
+
+// The history entry that reverting from the viewed event returns to, or null when there is nothing
+// to undo: that turn's roll is the latest event (still waiting for a move, or it lost the game).
+function revertIndex() {
+  const { turn } = history[viewIndex];
+  const i = turn === 0 ? 0 : history.findIndex((e) => e.kind === "roll" && e.turn === turn);
+  return i < history.length - 1 ? i : null;
+}
+
+// The revert plays as three steps: the discarded events fade out, the graph slides Now into its new
+// place, and then the board comes back to life.
+const CUT_MS = 220;
+let reverting = null; // { index, t0, applied, timer } while those steps play
+
+function revert(index) {
+  cancelPanAnim();
+  cancelTween();
+  cancelIntro();
+  clearTimeout(wheelTimer);
+  reverting = { index, t0: performance.now(), applied: false, timer: null };
+  if (reducedMotion.matches) return finishRevert(); // the board's cross-fade is enough
+  const fade = () => {
+    if (!reverting || reverting.applied) return;
+    drawWinProb();
+    requestAnimationFrame(fade);
+  };
+  fade();
+  reverting.timer = setTimeout(() => {
+    applyRevert();
+    reverting.timer = setTimeout(finishRevert, TWEEN_MS);
+  }, CUT_MS);
+}
+
+// Step two: drop the discarded events and glide to the new Now. The board is not repainted yet.
+function applyRevert() {
+  const { index } = reverting;
+  const oldPan = panX, oldNow = nowIndex(), from = shown;
+  reverting.applied = true;
+  reverting.t0 = performance.now();
+
+  game.restore(history[index]);
+  history = history.slice(0, index + 1);
+  selection = [];
+  shownRoll = null; // the button may still hold a later turn's dice
+  historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
+  scrubIndex = null; pinned = false;
+  for (const i of glow.keys()) if (i > index) glow.delete(i);
+
+  // Keep the target node where it is on screen, then glide Now back to it.
+  panX = oldPan + (index - oldNow + 1) * WP_STEP;
+  if (from) startTween({ ...from, p: history[index].p });
+  panTo(0);
+}
+
+// Step three, also used to skip straight to the end when the player does something else.
+function finishRevert() {
+  if (!reverting) return;
+  clearTimeout(reverting.timer);
+  if (!reverting.applied) applyRevert();
+  reverting = null;
+  cancelPanAnim();
+  cancelTween();
+  panX = 0;
+  render();
+  drawWinProb();
+}
+for (const type of ["pointerdown", "keydown", "wheel"]) window.addEventListener(type, finishRevert, { capture: true });
 
 const sumText = (tiles) => tiles.map((t) => t.value).join(" + ");
 
@@ -255,10 +329,13 @@ function paintBoard() {
     status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
     status.classList.add("history");
     $("hint").classList.add("history");
-    rollBtn.querySelector(".label").textContent = "Back to current";
+    const target = revertIndex();
+    const label = target === null ? "Back to current"
+      : target === 0 ? "Restart game" : `Revert to turn ${history[target].turn}`;
+    rollBtn.querySelector(".label").textContent = label;
     rollBtn.dataset.state = "history";
     rollBtn.disabled = false;
-    rollBtn.setAttribute("aria-label", "Back to current position");
+    rollBtn.setAttribute("aria-label", target === null ? "Back to current position" : label);
     return;
   }
   status.classList.remove("history");
@@ -620,36 +697,52 @@ function drawWinProb() {
   if (nowX < w) svg.append(svgEl("line", { class: "future", x1: nowX, x2: w, y1: nowY, y2: nowY }));
 
   const slide = svgEl("g", { class: "slide" });
-  const pts = [];
-  for (let i = 0; i <= last; i++) pts.push(`${x(i).toFixed(1)},${y(pAt(i)).toFixed(1)}`);
-  if (pts.length > 1) {
+  // While reverting: first everything after the target fades out, then the new Now fades in.
+  const elapsed = reverting ? performance.now() - reverting.t0 : 0;
+  const cutting = !!reverting && !reverting.applied;
+  const keep = cutting ? reverting.index : last; // last node that is staying
+  const cutLevel = cutting ? Math.max(0, 1 - elapsed / CUT_MS) : 1;
+  const nowLevel = reverting?.applied ? Math.min(1, elapsed / TWEEN_MS) : cutLevel;
+  const level = (i) => (i > keep ? cutLevel : 1);
+  const tail = svgEl("g", { opacity: cutLevel });
+  const ahead = svgEl("g", { opacity: nowLevel }); // Now and the dashed run to it
+  const trace = (from, to) => {
+    const pts = [];
+    for (let i = from; i <= to; i++) pts.push(`${x(i).toFixed(1)},${y(pAt(i)).toFixed(1)}`);
+    return pts;
+  };
+  for (const [g, from, to] of [[slide, 0, keep], [tail, keep, last]]) {
+    const pts = trace(from, to);
+    if (pts.length < 2) continue;
     const bottom = h - pad;
-    slide.append(svgEl("path", {
-      class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(last)},${bottom} L${x(0)},${bottom} Z`,
+    g.append(svgEl("path", {
+      class: "area", d: `M${pts[0]} L${pts.slice(1).join(" L")} L${x(to)},${bottom} L${x(from)},${bottom} Z`,
     }));
-    slide.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
+    g.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
   }
+  slide.append(tail);
   // Dashed run from the last event to Now.
-  slide.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
+  ahead.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
   // Rolls are hollow dots, completed moves are filled. Every event is a tappable node.
   // Once the game is decided, the final event is colored red (loss) or green (win), selected or not.
   const result = (i) => (game.isOver && i === last ? (game.won ? "win" : "lose") : "");
   for (let i = 0; i <= last; i++) {
     const kind = history[i].kind === "roll" ? "" : "shut";
-    slide.append(svgEl("circle", {
+    (i > keep ? tail : slide).append(svgEl("circle", {
       class: `pt ${kind} ${result(i)}`, cx: x(i), cy: y(pAt(i)), r: 3.5 * wpScale,
     }));
   }
   // Now: always a gray ring with a soft pulse, so it never reads as a past or final event.
   const pulse = svgEl("circle", { class: "pulse", cx: nowX, cy: nowY, r: 6 * wpScale });
   pulse.style.animationDelay = `-${Math.round(performance.now() % 2000)}ms`; // survives redraws
-  slide.append(pulse, svgEl("circle", { class: "head", cx: nowX, cy: nowY, r: 5.5 * wpScale }));
+  ahead.append(pulse, svgEl("circle", { class: "head", cx: nowX, cy: nowY, r: 5.5 * wpScale }));
+  slide.append(ahead);
   svg.append(slide);
 
   stepGlow();
-  for (const [i, level] of glow) {
+  for (const [i, strength] of glow) {
     if (i > last) continue;
-    const g = svgEl("g", { opacity: level });
+    const g = svgEl("g", { opacity: strength * level(i) });
     g.append(svgEl("line", { class: `cursor ${result(i)}`, x1: x(i), x2: x(i), y1: lane, y2: h }));
     g.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""} ${result(i)}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
     svg.append(g);
@@ -664,13 +757,14 @@ function drawWinProb() {
       const el = eventLabel(history[i], selected);
       if (result(i)) el.classList.add(result(i));
       el.style.left = `${x(i)}px`;
+      el.style.opacity = level(i);
       labels.append(el);
       return el;
     };
     place(false);
     // The highlighted copy cross-fades over the plain one.
-    const level = glow.get(i);
-    if (level !== undefined) place(true).style.opacity = level;
+    const strength = glow.get(i);
+    if (strength !== undefined) place(true).style.opacity = strength * level(i);
   }
   // Above Now: the tiles picked so far for the pending roll, drawn faintly until the move completes.
   if (game.awaitingMove && selection.length) {
