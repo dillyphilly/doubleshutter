@@ -365,7 +365,7 @@ function paintBoard() {
     $("hint").textContent = ev.kind === "roll" ? `You rolled ${ev.roll}`
       : ev.kind === "shut" ? `You shut ${sumText(ev.tiles)}` : "";
     status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
-    status.classList.add("history");
+    status.classList.add("history", "chip");
     $("hint").classList.add("history");
     const target = revertIndex();
     const label = target === null ? "Back to current"
@@ -392,8 +392,9 @@ function paintBoard() {
   }
 
   status.textContent = game.isOver
-    ? game.won ? "🥇 You shut the box!!" : `Game over — you scored ${game.finalScore.toLocaleString()}`
-    : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}  ·  Score if stuck: ${game.score().toLocaleString()}`;
+    ? game.won ? "🥇 You shut the box!!" : "Game over"
+    : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`;
+  status.classList.toggle("chip", !game.won); // the win message stays a plain line
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
