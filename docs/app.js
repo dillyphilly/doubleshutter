@@ -58,6 +58,43 @@ function showBoardDice(dice, lost) {
   }));
 }
 
+// History cross-fade: whatever differs after `change` fades in while a copy of how it looked fades
+// out on top of it, over the same time as the graph's highlights. A fade already running is left to
+// finish (the new content just appears), so fast scrubbing never leaves things stuck half faded.
+const FADE_MS = 180;
+const fadingEls = new WeakSet();
+const lookOf = (el) => `${el.className}|${el.innerHTML}`;
+
+function crossFade(els, change) {
+  const before = els.map((el) => {
+    if (fadingEls.has(el)) return null;
+    const style = getComputedStyle(el);
+    return {
+      el, look: lookOf(el), copy: el.cloneNode(true),
+      box: [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight],
+      // Copied because an ancestor's class may change under the copy.
+      paint: { color: style.color, borderColor: style.borderColor, boxShadow: style.boxShadow, backgroundColor: style.backgroundColor },
+      opacity: style.opacity,
+    };
+  });
+  change();
+  for (const old of before) {
+    if (!old || lookOf(old.el) === old.look) continue;
+    const { el, copy, box: [left, top, width, height] } = old;
+    Object.assign(copy.style, old.paint, {
+      position: "absolute", left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
+      margin: "0", boxSizing: "border-box", pointerEvents: "none", transition: "none",
+    });
+    copy.setAttribute("aria-hidden", "true");
+    copy.removeAttribute("aria-live");
+    el.after(copy);
+    fadingEls.add(el);
+    copy.animate([{ opacity: old.opacity }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" });
+    el.animate([{ opacity: 0, offset: 0 }], FADE_MS);
+    setTimeout(() => { copy.remove(); fadingEls.delete(el); }, FADE_MS);
+  }
+}
+
 // True if some valid combination for this roll contains all the given tiles.
 function canExtend(tiles) {
   const want = tiles.map(tileKey);
@@ -137,7 +174,21 @@ function record(kind, tiles = null) {
 
 const sumText = (tiles) => tiles.map((t) => t.value).join(" + ");
 
+// Renders that move into, through or out of history cross-fade; live play changes at once.
+let renderedHistory = false;
 function render() {
+  const fade = historyMode || renderedHistory;
+  renderedHistory = historyMode;
+  if (!fade) return paintBoard();
+  const rollBtn = $("roll");
+  rollBtn.classList.add("instant");
+  crossFade([...buttons.flat(), boardDice, $("status"), $("hint")], paintBoard);
+  // The big button switches at once: its usual CSS transitions are held off for this change.
+  void rollBtn.offsetWidth; // apply the new look before transitions come back
+  rollBtn.classList.remove("instant");
+}
+
+function paintBoard() {
   const ev = historyMode ? history[viewIndex] : null;
   const board = ev ? ev.board : game.board;
   const visible = DoubleShutter.visibleFrom(board);
@@ -347,9 +398,10 @@ function captureOldGame() {
   if (!panned) ghost.querySelectorAll(".head, .pulse").forEach((el) => el.remove());
   const labels = $("wp-labels").firstElementChild?.cloneNode(true);
   const shownDelta = $("wp-delta");
-  const delta = shownDelta.hidden ? null : { text: shownDelta.textContent, cls: shownDelta.className };
+  const oldDelta = shownDelta.querySelector(".delta-text").textContent;
+  const delta = oldDelta ? { text: oldDelta, cls: shownDelta.className } : null;
   const shownNum = $("wp-num");
-  const num = { text: shownNum.textContent, color: getComputedStyle(shownNum).color };
+  const num = { text: shownNum.querySelector(".num-text").textContent, color: getComputedStyle(shownNum).color };
   return { fromY: +head.getAttribute("cy"), panned, ghost, labels, delta, num };
 }
 
@@ -402,18 +454,16 @@ function drawIntro(svg, { w, nowX, startX, toY, hasBaseline, baseY }) {
   updateWinProbText();
   // The percentage fades out with the old game, then the starting one fades in. Only the text fades,
   // not its chip, so it sits in a span that the next normal update replaces.
-  const text = document.createElement("span");
-  text.textContent = fading ? intro.num.text : $("wp-num").textContent;
-  if (fading) text.style.color = intro.num.color;
+  const text = $("wp-num").querySelector(".num-text");
+  if (fading) { text.textContent = intro.num.text; text.style.color = intro.num.color; }
   text.style.opacity = fading ? out : easeOut((t - INTRO_FADE_MS) / INTRO_FADE_MS);
-  $("wp-num").replaceChildren(text);
   // The old delta fades out with the old game (the new game has none yet).
   if (fading && intro.delta) {
     const delta = $("wp-delta");
-    delta.textContent = intro.delta.text;
     delta.className = intro.delta.cls;
-    delta.hidden = false;
-    delta.style.opacity = out;
+    const deltaText = delta.querySelector(".delta-text");
+    deltaText.textContent = intro.delta.text;
+    deltaText.style.opacity = out;
   }
 }
 
@@ -643,7 +693,9 @@ function updateWinProbText() {
   $("winprob").classList.toggle("history", historyMode || scrubIndex !== null);
   const e = history[i];
   const prev = i > 0 ? history[i - 1].p : null;
-  $("wp-num").textContent = fmtPct(e.p);
+  const numText = $("wp-num").querySelector(".num-text");
+  const deltaText = $("wp-delta").querySelector(".delta-text");
+  numText.style.cssText = deltaText.style.cssText = ""; // the new game animation styles these
   // Inspecting the deciding event: the number takes its red or green, like the node's highlights.
   const decided = game.isOver && i === last && (historyMode || scrubIndex !== null);
   $("wp-num").classList.toggle("win", decided && game.won);
@@ -653,10 +705,11 @@ function updateWinProbText() {
   let change = 0;
   if (prev !== null) change = tenths(e.p) - tenths(prev);
   const mag = (Math.abs(change) / 10).toFixed(1);
+  const num = fmtPct(e.p);
+  const deltaValue = prev === null ? "" : change > 0 ? `▲ ${mag}` : change < 0 ? `▼ ${mag}` : "– 0.0";
+  numText.textContent = num;
   delta.className = change > 0 ? "up" : change < 0 ? "down" : "flat";
-  delta.textContent = prev === null ? "" : change > 0 ? `▲ ${mag}` : change < 0 ? `▼ ${mag}` : "– 0.0";
-  delta.hidden = prev === null;
-  delta.style.opacity = "";
+  deltaText.textContent = deltaValue;
 
   updateArrows();
 

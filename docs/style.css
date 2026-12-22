@@ -226,7 +226,7 @@ button.action[data-state="history"] .faces { opacity: 0; }
 .board-dice {
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
   display: flex; align-items: center; justify-content: center; gap: 3%;
-  opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0.12s;
+  opacity: 0; visibility: hidden; /* cross-faded from app.js */
 }
 .board-dice.on { opacity: 1; visibility: visible; }
 .big-die {
@@ -238,7 +238,6 @@ button.action[data-state="history"] .faces { opacity: 0; }
 .big-die .pip { width: 70%; aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
 .board-dice.lose .big-die { border-color: #e0645c; }
 .board-dice.lose .pip { background: #e0645c; }
-@media (prefers-reduced-motion: reduce) { .board-dice { transition: none; } }
 
 /* Viewing the deciding event: status, button and hint match its red or green. */
 #status.history.win, #status.history.lose, #hint.history.win, #hint.history.lose { color: var(--result); }
@@ -257,6 +256,7 @@ button.wp-step svg {
   width: 66%; max-width: 32px; fill: none; stroke: currentColor; stroke-width: 2.4;
   stroke-linecap: round; stroke-linejoin: round;
 }
-#wp-num { transition: color 0.18s; } /* cross-fades with the selection highlights */
 /* The deciding event's numbers are red or green whether or not it is selected. */
 .wp-ev.roll.win, .wp-ev.roll.lose, .wp-ev.win .mini, .wp-ev.lose .mini { color: var(--result); }
+button.wp-step { transition: opacity 0.18s linear; }
+button.action.instant, button.action.instant .label, button.action.instant .faces { transition: none; }
