@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
   <header>
@@ -22,10 +22,12 @@
       <div id="board" role="group" aria-label="Game board"></div>
       <!-- One persistent button: the label fades out and the dice roll in, in place. -->
       <div id="slot">
+        <button type="button" id="wp-prev" class="wp-step" aria-label="Previous event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
         <button id="roll" class="action" data-state="idle">
           <span class="label">Roll</span>
           <span class="faces" aria-hidden="true"></span>
         </button>
+        <button type="button" id="wp-next" class="wp-step" aria-label="Next event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       </div>
       <p id="hint" aria-live="polite"></p>
       <!-- Win chance with best play: big number, history sparkline, scrub to inspect. -->
@@ -59,6 +61,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=50"></script>
+  <script type="module" src="app.js?v=56"></script>
 </body>
 </html>

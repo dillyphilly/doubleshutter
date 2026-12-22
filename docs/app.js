@@ -296,6 +296,7 @@ function enterHistory(override = null) {
 }
 
 function returnToCurrent() {
+  viewOverride = null;
   unpin();
   panTo(0, Math.min(700, Math.max(300, panX * 2)));
 }
@@ -416,6 +417,34 @@ function drawIntro(svg, { w, nowX, startX, toY, hasBaseline, baseY }) {
   }
 }
 
+// Selection highlights (bar, dot, label) fade in on the selected node and out of the one before. The
+// graph is redrawn from scratch each frame, so their strength is tracked here rather than in CSS.
+const GLOW_MS = 180;
+const glow = new Map(); // node index -> strength, 0..1
+let glowAt = null;      // time of the last step while a fade is running
+let glowFrame = null;
+
+function stepGlow() {
+  const now = performance.now();
+  const step = glowAt === null ? 0 : Math.min(48, now - glowAt) / GLOW_MS;
+  if (scrubIndex !== null && !glow.has(scrubIndex)) glow.set(scrubIndex, 0);
+  let fading = false;
+  for (const [i, level] of glow) {
+    const on = i === scrubIndex;
+    const next = on ? Math.min(1, level + step) : Math.max(0, level - step);
+    if (!on && next === 0) glow.delete(i);
+    else glow.set(i, next);
+    if (next !== (on ? 1 : 0)) fading = true;
+  }
+  glowAt = fading ? now : null;
+  if (fading && !glowFrame) glowFrame = requestAnimationFrame(() => { glowFrame = null; drawWinProb(); });
+}
+
+function clearGlow() {
+  glow.clear();
+  glowAt = null;
+}
+
 // Eased progress of the animation, 1 when there is none.
 function tweenProgress() {
   if (!tween) return 1;
@@ -492,7 +521,10 @@ function drawWinProb() {
   // Scale the whole component with its width, like the board tiles do.
   const k = Math.min(2, Math.max(1, w / 420)); // the number and delta scale by this alone
   wpScale = k * WP_GRAPH_SCALE;
+  // The pan is in px, so rescale it with the spacing: a resize or rotation keeps the same node centered.
+  const oldStep = WP_STEP;
   WP_STEP = WP_BASE_STEP * wpScale;
+  panX *= WP_STEP / oldStep;
   $("winprob").style.setProperty("--k", k.toFixed(3));
   $("winprob").style.setProperty("--g", wpScale.toFixed(3));
   const h = chart.clientHeight;
@@ -564,10 +596,13 @@ function drawWinProb() {
   slide.append(pulse, svgEl("circle", { class: "head", cx: nowX, cy: nowY, r: 5.5 * wpScale }));
   svg.append(slide);
 
-  if (scrubIndex !== null) {
-    const i = scrubIndex;
-    svg.append(svgEl("line", { class: `cursor ${result(i)}`, x1: x(i), x2: x(i), y1: lane, y2: h }));
-    svg.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""} ${result(i)}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
+  stepGlow();
+  for (const [i, level] of glow) {
+    if (i > last) continue;
+    const g = svgEl("g", { opacity: level });
+    g.append(svgEl("line", { class: `cursor ${result(i)}`, x1: x(i), x2: x(i), y1: lane, y2: h }));
+    g.append(svgEl("circle", { class: `cursor-dot ${history[i].kind === "roll" ? "roll" : ""} ${result(i)}`, cx: x(i), cy: y(history[i].p), r: 4 * wpScale }));
+    svg.append(g);
   }
 
   // Labels above each node (the start node has none).
@@ -575,10 +610,17 @@ function drawWinProb() {
   labels.className = "slide wp-labels-inner";
   for (let i = 1; i <= last; i++) {
     if (x(i) < -WP_STEP * 2 || x(i) > w + WP_STEP * 2) continue;
-    const el = eventLabel(history[i], i === scrubIndex);
-    if (result(i)) el.classList.add(result(i));
-    el.style.left = `${x(i)}px`;
-    labels.append(el);
+    const place = (selected) => {
+      const el = eventLabel(history[i], selected);
+      if (result(i)) el.classList.add(result(i));
+      el.style.left = `${x(i)}px`;
+      labels.append(el);
+      return el;
+    };
+    place(false);
+    // The highlighted copy cross-fades over the plain one.
+    const level = glow.get(i);
+    if (level !== undefined) place(true).style.opacity = level;
   }
   // Above Now: the tiles picked so far for the pending roll, drawn faintly until the move completes.
   if (game.awaitingMove && selection.length) {
@@ -616,6 +658,8 @@ function updateWinProbText() {
   delta.hidden = prev === null;
   delta.style.opacity = "";
 
+  updateArrows();
+
   // The graph labels are visual only; screen readers get the selected event here.
   $("wp-live").textContent = (scrubIndex !== null ? `${describeEvent(e)}. ` : "") +
     `Win chance ${fmtPct(e.p)}` + (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
@@ -646,18 +690,50 @@ function endScrub() {
   drawWinProb();
 }
 
+// The arrows move one node at a time. `stepTarget` is where the graph is heading, so quick taps add up
+// even while it is still gliding.
+let stepTarget = null;
+const stepPosition = () => stepTarget ?? scrubIndex ?? (historyMode ? centeredIndex() : nowIndex());
+
+function updateArrows() {
+  $("wp-prev").disabled = stepPosition() <= 0;
+  $("wp-next").disabled = stepPosition() >= nowIndex();
+}
+
+// Show a node's board and glide it to the center. `select` also pins it (bar and highlights); arrow
+// presses leave that until release, like a scroll. Now returns to live play.
+function goToNode(i, select = true) {
+  if (i === nowIndex()) returnToCurrent();
+  else {
+    if (select) selectIndex(i, true);
+    else { pinned = false; scrubIndex = null; }
+    enterHistory(i);
+    syncView(); // show that node's board right away, not a frame later
+    panTo((nowIndex() - i) * WP_STEP, 260, () => { viewOverride = null; });
+  }
+  stepTarget = i;
+  updateArrows();
+}
+
+function stepNode(dir, select = false) {
+  if (tween || intro) { cancelTween(); cancelIntro(); drawWinProb(); }
+  const from = stepPosition();
+  const to = Math.min(nowIndex(), Math.max(0, from + dir));
+  if (to !== from) goToNode(to, select);
+}
+
 // Glide the graph so the pinned point sits at the center.
 let panAnim = null;
 let holdNow = false;
-function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; holdNow = false; }
+function cancelPanAnim() { if (panAnim) cancelAnimationFrame(panAnim); panAnim = null; holdNow = false; stepTarget = null; }
 function panTo(target, dur = 260, done = null) {
   cancelPanAnim();
   target = clampPan(target);
   if (reducedMotion.matches || target === panX) { panX = target; drawWinProb(); done?.(); return; }
-  const from = panX, t0 = performance.now();
+  const from = panX / WP_STEP, to = target / WP_STEP, t0 = performance.now(); // in nodes, not px
   const step = (now) => {
     const t = Math.min(1, (now - t0) / dur);
-    panX = from + (target - from) * (1 - (1 - t) ** 3);
+    panX = (from + (to - from) * (1 - (1 - t) ** 3)) * WP_STEP;
     drawWinProb();
     if (t < 1) { panAnim = requestAnimationFrame(step); return; }
     panAnim = null;
@@ -692,6 +768,7 @@ function resetWinProbView() {
   cancelPanAnim();
   cancelTween();
   cancelIntro();
+  clearGlow();
   historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
   const wasPanned = panX !== 0;
   scrubIndex = null; pinned = false; panX = 0;
@@ -724,12 +801,8 @@ chartEl.addEventListener("pointerup", (e) => {
     const i = indexAt(e.clientX);
     if (i === nowIndex() && (historyMode || panX !== 0)) { drag = null; returnToCurrent(); return; }
     const pin = !(pinned && scrubIndex === i); // tapping the pinned point again unpins it
-    selectIndex(i, pin);
-    if (pin && i !== nowIndex()) {
-      enterHistory(i);
-      syncView(); // show that node's board right away, not a frame later
-      panTo((nowIndex() - i) * WP_STEP, 260, () => { viewOverride = null; });
-    }
+    if (pin && i !== nowIndex()) goToNode(i);
+    else selectIndex(i, pin);
   } else if (drag?.moved) {
     // Release velocity from the last ~100ms of movement (zero if the finger rested before lifting).
     const s = drag.samples, first = s[0], end = s[s.length - 1];
@@ -755,6 +828,53 @@ chartEl.addEventListener("wheel", (e) => {
   wheelTimer = setTimeout(() => settle(0), 140);
 }, { passive: false });
 window.addEventListener("resize", () => drawWinProb());
+
+// Arrows: one step per press. Holding repeats after a short pause and speeds up quickly, like a
+// carousel. The node is selected when the button (or key) is released.
+const HOLD_DELAY_MS = 300;
+const HOLD_FIRST_MS = 160; // gap between the first repeats
+const HOLD_FASTEST_MS = 45;
+const HOLD_SPEEDUP = 0.68; // each gap is this fraction of the one before
+let holdTimer = null;
+let stepping = false; // an arrow button or key is down
+
+function release() {
+  clearTimeout(holdTimer);
+  holdTimer = null;
+  if (!stepping) return;
+  stepping = false;
+  if (stepTarget !== null && stepTarget !== nowIndex()) selectIndex(stepTarget, true);
+}
+
+for (const [id, dir] of [["wp-prev", -1], ["wp-next", 1]]) {
+  const btn = $(id);
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    release();
+    stepping = true;
+    stepNode(dir);
+    let gap = HOLD_FIRST_MS;
+    const repeat = () => {
+      stepNode(dir);
+      if (btn.disabled) return;
+      holdTimer = setTimeout(repeat, gap);
+      gap = Math.max(HOLD_FASTEST_MS, gap * HOLD_SPEEDUP);
+    };
+    holdTimer = setTimeout(repeat, HOLD_DELAY_MS);
+  });
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("click", (e) => { if (e.detail === 0) stepNode(dir, true); }); // keyboard activation
+  btn.addEventListener("contextmenu", (e) => e.preventDefault()); // long press
+}
+// On the window: a button that becomes disabled mid-hold may never see its own pointerup.
+for (const type of ["pointerup", "pointercancel", "blur", "keyup"]) window.addEventListener(type, release);
+window.addEventListener("keydown", (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector("dialog[open]")) return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  stepping = true;
+  stepNode(e.key === "ArrowLeft" ? -1 : 1);
+});
 
 // Show the build number (the ?v= on this script's URL) so a phone can confirm it loaded the latest files.
 $("version").textContent = `v${new URL(import.meta.url).searchParams.get("v") ?? "dev"}`;
