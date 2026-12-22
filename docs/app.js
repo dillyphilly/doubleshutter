@@ -665,13 +665,14 @@ function updateWinProbText() {
     `Win chance ${fmtPct(e.p)}` + (change ? `, ${change > 0 ? "up" : "down"} ${mag}` : "");
 }
 
-const maxPan = () => nowIndex() * WP_STEP;
+const maxPan = () => (history.length > 1 ? nowIndex() * WP_STEP : 0);
 const clampPan = (v) => Math.min(maxPan(), Math.max(0, v));
 
 // The slot nearest to a pointer x position.
 function indexAt(clientX) {
   const rect = $("wp-chart").getBoundingClientRect();
   const now = nowIndex();
+  if (!hasEvents()) return now; // taps and hovers stay on Now
   const raw = now + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP);
   return Math.min(now, Math.max(0, raw));
 }
@@ -695,8 +696,11 @@ function endScrub() {
 let stepTarget = null;
 const stepPosition = () => stepTarget ?? scrubIndex ?? (historyMode ? centeredIndex() : nowIndex());
 
+// Before the first roll there is nothing to look back at, so the start node is not reachable yet.
+const hasEvents = () => history.length > 1;
+
 function updateArrows() {
-  $("wp-prev").disabled = stepPosition() <= 0;
+  $("wp-prev").disabled = !hasEvents() || stepPosition() <= 0;
   $("wp-next").disabled = stepPosition() >= nowIndex();
 }
 
@@ -717,6 +721,7 @@ function goToNode(i, select = true) {
 
 function stepNode(dir, select = false) {
   if (tween || intro) { cancelTween(); cancelIntro(); drawWinProb(); }
+  if (!hasEvents()) return;
   const from = stepPosition();
   const to = Math.min(nowIndex(), Math.max(0, from + dir));
   if (to !== from) goToNode(to, select);

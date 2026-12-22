@@ -258,3 +258,5 @@ button.wp-step svg {
   stroke-linecap: round; stroke-linejoin: round;
 }
 #wp-num { transition: color 0.18s; } /* cross-fades with the selection highlights */
+/* The deciding event's numbers are red or green whether or not it is selected. */
+.wp-ev.roll.win, .wp-ev.roll.lose, .wp-ev.win .mini, .wp-ev.lose .mini { color: var(--result); }
