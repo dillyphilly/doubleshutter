@@ -187,8 +187,8 @@ function revertIndex() {
   return i < history.length - 1 ? i : null;
 }
 
-// The revert plays as three steps: the discarded events fade out, the graph slides Now into its new
-// place, and then the board comes back to life.
+// The revert plays as two steps: the discarded events fade out, then the graph slides Now into its
+// new place while the win % updates and the board comes back to life.
 const CUT_MS = 220;
 let reverting = null; // { index, t0, applied, timer } while those steps play
 
@@ -211,7 +211,7 @@ function revert(index) {
   }, CUT_MS);
 }
 
-// Step two: drop the discarded events and glide to the new Now. The board is not repainted yet.
+// Step two: drop the discarded events, glide to the new Now and bring the board back.
 function applyRevert() {
   const { index } = reverting;
   const oldPan = panX, oldNow = nowIndex(), from = shown;
@@ -229,10 +229,11 @@ function applyRevert() {
   // Keep the target node where it is on screen, then glide Now back to it.
   panX = oldPan + (index - oldNow + 1) * WP_STEP;
   if (from) startTween({ ...from, p: history[index].p });
+  render();
   panTo(0);
 }
 
-// Step three, also used to skip straight to the end when the player does something else.
+// The end of the revert, also used to skip straight there when the player does something else.
 function finishRevert() {
   if (!reverting) return;
   clearTimeout(reverting.timer);
@@ -241,7 +242,6 @@ function finishRevert() {
   cancelPanAnim();
   cancelTween();
   panX = 0;
-  render();
   drawWinProb();
 }
 for (const type of ["pointerdown", "keydown", "wheel"]) window.addEventListener(type, finishRevert, { capture: true });
