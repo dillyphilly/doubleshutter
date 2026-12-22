@@ -219,3 +219,27 @@ button.action[data-state="history"] .faces { opacity: 0; }
 .wp-ev.roll.sel.win, .wp-ev.roll.sel.lose { color: var(--result); }
 #winprob.history #wp-num.win, #winprob.history #wp-num.lose { color: var(--result); }
 .wp-ev.sel.win .mini, .wp-ev.sel.lose .mini { color: var(--result); box-shadow: 0 0 0 1.5px var(--result); }
+
+/* Past roll: the dice float over the middle of the board. */
+#board { position: relative; }
+.board-dice {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; gap: 3%;
+  opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0.12s;
+}
+.board-dice.on { opacity: 1; visibility: visible; }
+.big-die {
+  width: 13%; aspect-ratio: 1; box-sizing: border-box; padding: 1.7%;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center;
+  background: rgb(38 44 59 / 0.85); border: 2px solid var(--accent); border-radius: 18%;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+}
+.big-die .pip { width: 70%; aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
+.board-dice.lose .big-die { border-color: #e0645c; }
+.board-dice.lose .pip { background: #e0645c; }
+@media (prefers-reduced-motion: reduce) { .board-dice { transition: none; } }
+
+/* Viewing the deciding event: status, button and hint match its red or green. */
+#status.history.win, #status.history.lose, #hint.history.win, #hint.history.lose { color: var(--result); }
+button.action[data-state="history"].win, button.action[data-state="history"].lose { color: var(--result); box-shadow: inset 0 0 0 2px var(--result); }
+#board.win .tile.ghost { color: var(--result); border-color: var(--result); }

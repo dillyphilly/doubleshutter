@@ -33,6 +33,31 @@ for (const row of [1, 0]) {
   $("board").appendChild(rowEl);
 }
 
+// Large dice over the middle of the board while viewing a past roll. Taps pass through them.
+// Pips are drawn (the text die glyphs are thin outlines that get lost over the tiles).
+const PIPS = [[4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]; // cells of a 3x3
+const boardDice = document.createElement("div");
+boardDice.className = "board-dice";
+boardDice.setAttribute("aria-hidden", "true"); // the hint line says the roll
+$("board").appendChild(boardDice);
+
+function showBoardDice(dice, lost) {
+  boardDice.classList.toggle("on", !!dice);
+  if (!dice) return; // keep the old faces in place while they fade out
+  boardDice.classList.toggle("lose", lost);
+  boardDice.replaceChildren(...dice.map((value) => {
+    const die = document.createElement("div");
+    die.className = "big-die";
+    die.dataset.value = value;
+    for (let cell = 0; cell < 9; cell++) {
+      const dot = document.createElement("span");
+      if (PIPS[value - 1].includes(cell)) dot.className = "pip";
+      die.append(dot);
+    }
+    return die;
+  }));
+}
+
 // True if some valid combination for this roll contains all the given tiles.
 function canExtend(tiles) {
   const want = tiles.map(tileKey);
@@ -162,12 +187,20 @@ function render() {
 
   const rollBtn = $("roll");
   const status = $("status");
+  // A dice-red outline marks the roll that lost the game.
+  const lostRoll = game.isOver && !game.won && viewIndex === history.length - 1;
+  showBoardDice(ev?.kind === "roll" ? ev.dice : null, lostRoll);
+  // Viewing the deciding event: the text and button take its red or green.
+  const decided = !!ev && game.isOver && viewIndex === history.length - 1;
+  for (const el of [$("board"), status, $("hint"), rollBtn]) {
+    el.classList.toggle("win", decided && game.won);
+    el.classList.toggle("lose", decided && !game.won);
+  }
 
   if (ev) {
     // Viewing a past event: muted board, a hint describing what happened, and a way back.
-    const faces = ev.dice.map((d) => DIE_FACES[d - 1]).join(" ");
-    $("hint").textContent = ev.kind === "roll" ? `You rolled ${faces} (${ev.roll})`
-      : ev.kind === "shut" ? `Shut ${sumText(ev.tiles)}` : "";
+    $("hint").textContent = ev.kind === "roll" ? `You rolled ${ev.roll}`
+      : ev.kind === "shut" ? `You shut ${sumText(ev.tiles)}` : "";
     status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
     status.classList.add("history");
     $("hint").classList.add("history");
