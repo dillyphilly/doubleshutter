@@ -151,6 +151,7 @@ export function celebrate({ turns, training }) {
   closeCelebration();
   win = { turns, training, gifUrl: null, gifFile: null };
   shareBtn.textContent = "Share";
+  document.getElementById("celebrate-training").hidden = !training;
   showDance(win);
   card.classList.remove("on");
   dialog.showModal();

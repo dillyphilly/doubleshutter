@@ -154,6 +154,7 @@ dialog button { min-height: 44px; }
 }
 #celebrate .card.on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.25s, transform 0.25s ease-out; }
 #celebrate h2 { margin: 0; color: var(--accent); }
+#celebrate-training { margin: 0; color: var(--muted); font-size: 0.8rem; }
 #celebrate-art:empty { display: none; }
 #celebrate-art img, #celebrate-art canvas {
   display: block; width: 100%; height: auto; max-height: 42dvh; object-fit: contain; border-radius: 10px;

@@ -1,5 +1,5 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=6";
-import { celebrate } from "./celebrate.js?v=3";
+import { celebrate } from "./celebrate.js?v=4";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
