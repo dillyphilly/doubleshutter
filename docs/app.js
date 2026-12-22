@@ -302,9 +302,10 @@ function returnToCurrent() {
 
 // ---- Win chance sparkline -------------------------------------------------
 const SVGNS = "http://www.w3.org/2000/svg";
-const WP_BASE_STEP = 80; // horizontal px between events at phone-portrait width
+const WP_BASE_STEP = 62; // px between events, before WP_GRAPH_SCALE (about 80px on a portrait phone)
 let WP_STEP = WP_BASE_STEP;
 let wpScale = 1;        // grows with the chart width (landscape, tablets)
+const WP_GRAPH_SCALE = 1.3; // the graph is drawn this much larger than the number under it
 const WP_BASE_LANE = 24; // height of the label lane above the plot
 const WP_BASE_PAD = 14; // vertical room so the biggest dot, its stroke and glow are never clipped
 const WP_MIN_SPAN = 0.06; // never zoom tighter than 6 percentage points
@@ -470,9 +471,11 @@ function drawWinProb() {
   const w = chart.clientWidth;
   if (!w) return;
   // Scale the whole component with its width, like the board tiles do.
-  wpScale = Math.min(2, Math.max(1, w / 420));
+  const k = Math.min(2, Math.max(1, w / 420)); // the number and delta scale by this alone
+  wpScale = k * WP_GRAPH_SCALE;
   WP_STEP = WP_BASE_STEP * wpScale;
-  $("winprob").style.setProperty("--k", wpScale.toFixed(3));
+  $("winprob").style.setProperty("--k", k.toFixed(3));
+  $("winprob").style.setProperty("--g", wpScale.toFixed(3));
   const h = chart.clientHeight;
   if (!h) return;
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
@@ -495,8 +498,8 @@ function drawWinProb() {
   if (hi > 1) { lo -= hi - 1; hi = 1; }
   const hasBaseline = lo === 0;
   // Mid-animation, the axis and the newest node are part-way from where they were.
-  const k = tweenProgress();
-  const lerp = (from, to) => from + (to - from) * k;
+  const progress = tweenProgress();
+  const lerp = (from, to) => from + (to - from) * progress;
   let lastP = history[last].p;
   if (tween) { lo = lerp(tween.lo, lo); hi = lerp(tween.hi, hi); lastP = lerp(tween.p, lastP); }
   shown = { lo, hi, p: lastP };

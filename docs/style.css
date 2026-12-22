@@ -127,24 +127,25 @@ dialog button { min-height: 44px; }
 .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* ---- Win chance sparkline ---- */
-/* --k (set from JS) is the scale factor: 1 on a portrait phone, up to 2 on wide screens. */
-#winprob { --k: 1; --wp-h: calc(84px * var(--k)); margin: calc(22px * var(--k)) auto 0; width: 100%; }
+/* Set from JS: --k is the width scale (1 on a portrait phone, up to 2 on wide screens); --g is --k
+   times the extra size of the graph itself (chart, nodes, lines, labels). */
+#winprob { --k: 1; --g: 1.3; --wp-h: calc(84px * var(--g)); margin: calc(22px * var(--k)) auto 0; width: 100%; }
 #wp-chart {
   position: relative; height: var(--wp-h); touch-action: none; cursor: grab;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
-          mask-image: linear-gradient(to right, transparent 0, #000 30%, #000 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18%, #000 82%, transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 18%, #000 82%, transparent 100%);
 }
 #wp-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 #wp-svg .area { fill: var(--accent); fill-opacity: 0.15; }
-#wp-svg .line { fill: none; stroke: var(--accent); stroke-width: calc(2.5px * var(--k)); stroke-linejoin: round; stroke-linecap: round; }
+#wp-svg .line { fill: none; stroke: var(--accent); stroke-width: calc(2.5px * var(--g)); stroke-linejoin: round; stroke-linecap: round; }
 #wp-svg .base { stroke: #3b4a6b; stroke-width: 1; }
 #wp-svg .future { stroke: #3b4a6b; stroke-width: 1; stroke-dasharray: 3 4; }
-#wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
+#wp-svg .pt { fill: var(--bg); stroke: var(--accent); stroke-width: calc(2px * var(--g)); }
 #wp-svg .pt.shut { fill: var(--accent); }
 /* "Now": a gray ring with a soft pulse, distinct from roll (open) and move (filled) dots. */
-#wp-svg .head { fill: var(--bg); stroke: var(--muted); stroke-width: calc(3px * var(--k)); }
+#wp-svg .head { fill: var(--bg); stroke: var(--muted); stroke-width: calc(3px * var(--g)); }
 #wp-svg .pulse {
-  fill: none; stroke: var(--muted); stroke-width: calc(1.5px * var(--k));
+  fill: none; stroke: var(--muted); stroke-width: calc(1.5px * var(--g));
   transform-box: fill-box; transform-origin: center; animation: wp-pulse 2s ease-out infinite;
 }
 @keyframes wp-pulse {
@@ -152,10 +153,10 @@ dialog button { min-height: 44px; }
   70%, 100% { transform: scale(2); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #wp-svg .pulse { animation: none; opacity: 0; } }
-#wp-svg .pending { stroke: var(--muted); stroke-width: calc(2px * var(--k)); stroke-dasharray: 4 4; opacity: 0.6; }
+#wp-svg .pending { stroke: var(--muted); stroke-width: calc(2px * var(--g)); stroke-dasharray: 4 4; opacity: 0.6; }
 .wp-ev.pending { opacity: 0.5; }
-#wp-svg .cursor { stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
-#wp-svg .cursor-dot { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--k)); }
+#wp-svg .cursor { stroke: var(--accent); stroke-width: calc(2px * var(--g)); }
+#wp-svg .cursor-dot { fill: var(--accent); stroke: var(--accent); stroke-width: calc(2px * var(--g)); }
 #wp-svg .cursor-dot.roll { fill: var(--bg); }
 /* A compact chip, centered under the head dot; the change reads as a plain modifier beside it. */
 .wp-value { --fs: calc(1rem * var(--k)); position: relative; display: flex; justify-content: center; margin-top: calc(8px * var(--k)); }
@@ -174,7 +175,7 @@ dialog button { min-height: 44px; }
 /* Mini tiles in the scrub label: bottom row blue, revealed top row purple. */
 .mini {
   display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 5px; border-radius: 4px;
-  color: #fff; font-size: calc(0.8rem * var(--k)); font-weight: 700; line-height: 1.5; text-align: center;
+  color: #fff; font-size: calc(0.8rem * var(--g)); font-weight: 700; line-height: 1.5; text-align: center;
   letter-spacing: 0; text-transform: none; vertical-align: middle;
 }
 .mini.bottom { background: var(--tile); }
@@ -187,13 +188,13 @@ dialog button { min-height: 44px; }
 #wp-labels { position: absolute; inset: 0; pointer-events: none; }
 .wp-labels-inner { position: absolute; inset: 0; }
 .wp-ev {
-  position: absolute; top: 0; height: calc(24px * var(--k)); transform: translateX(-50%);
+  position: absolute; top: 0; height: calc(24px * var(--g)); transform: translateX(-50%);
   display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
-  font-size: calc(0.8rem * var(--k)); font-weight: 700; font-variant-numeric: tabular-nums;
+  font-size: calc(0.8rem * var(--g)); font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .wp-ev.roll { color: var(--muted); }
 .wp-ev.roll.sel { color: var(--accent); }
-.wp-ev .mini { margin: 0; min-width: 1.35em; padding: 0 4px; font-size: calc(0.72rem * var(--k)); }
+.wp-ev .mini { margin: 0; min-width: 1.35em; padding: 0 4px; font-size: calc(0.72rem * var(--g)); }
 .wp-ev.sel .mini { color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
 
 /* ---- Time travel: scrolled back on the graph, the board shows that moment, read-only ---- */
