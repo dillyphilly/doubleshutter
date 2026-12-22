@@ -275,7 +275,7 @@ button.wp-step {
   touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 button.wp-step:disabled { opacity: 0.25; cursor: default; }
-#slot button.action { flex: 1; min-width: 0; }
+#slot button.action { flex: 1; min-width: 0; z-index: 1; } /* the arrows come out from under its ends */
 button.wp-step svg {
   width: 66%; max-width: 32px; fill: none; stroke: currentColor; stroke-width: 2.4;
   stroke-linecap: round; stroke-linejoin: round;

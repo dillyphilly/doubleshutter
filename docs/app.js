@@ -1079,6 +1079,65 @@ function showTraining() {
   $("train").setAttribute("aria-pressed", training);
 }
 
+// Switching splits the big button: it narrows while the arrows, hidden under its ends, peel outward.
+// The graph fades with them and the group glides to its new center. It all runs off one
+// progress value (0 = off, 1 = on), so tapping again part way turns round from where it is.
+let trainShown = training ? 1 : 0;
+let trainMoved = 0; // how much lower the board sits with training off
+let trainFrame = null;
+const TRAIN_GROUP = ["status-row", "board", "slot", "hint"];
+
+// One frame, drawn on the training-on layout.
+function paintTraining(progress) {
+  const v = progress * progress * (3 - 2 * progress); // eases both ways, so reversing is seamless
+  const away = reducedMotion.matches ? 0 : 1 - v; // reduced motion only fades
+  const width = $("wp-prev").offsetWidth;
+  const gap = parseFloat(getComputedStyle($("slot")).columnGap) || 0;
+  $("roll").style.margin = `0 ${-(width + gap) * away}px`;
+  for (const [id, side] of [["wp-prev", -1], ["wp-next", 1]]) {
+    const btn = $(id);
+    // The button covers them until they come out; with reduced motion they fade instead of moving.
+    Object.assign(btn.style, {
+      transition: "none", opacity: (reducedMotion.matches ? v : 1) * (btn.disabled ? 0.25 : 1),
+      transform: `translateX(${(-side * width * away) / 2}px)`, // half a width, so they show early
+    });
+  }
+  $("winprob").style.opacity = v;
+  for (const id of TRAIN_GROUP) $(id).style.transform = `translateY(${trainMoved * away}px)`;
+}
+
+// Hand the finished state back to the stylesheet.
+function endTraining() {
+  for (const id of ["roll", "wp-prev", "wp-next", "winprob", ...TRAIN_GROUP]) {
+    for (const prop of ["margin", "transition", "opacity", "transform"]) $(id).style.removeProperty(prop);
+  }
+  showTraining();
+}
+
+function animateTraining() {
+  cancelAnimationFrame(trainFrame);
+  // Measure both layouts, and stay on the training one while moving.
+  const boardTop = (on) => {
+    document.body.classList.toggle("no-training", !on);
+    return $("board").offsetTop;
+  };
+  const off = boardTop(false);
+  trainMoved = off - boardTop(true);
+  $("train").setAttribute("aria-pressed", training);
+  drawWinProb();
+  paintTraining(trainShown);
+  let last = performance.now();
+  const step = (now) => {
+    const by = Math.max(0, now - last) / TWEEN_MS;
+    last = Math.max(last, now);
+    trainShown = training ? Math.min(1, trainShown + by) : Math.max(0, trainShown - by);
+    if (trainShown === (training ? 1 : 0)) return endTraining();
+    paintTraining(trainShown);
+    trainFrame = requestAnimationFrame(step);
+  };
+  trainFrame = requestAnimationFrame(step);
+}
+
 // A few words beside the cap, gone again shortly.
 function trainNote(text) {
   const note = $("train-note");
@@ -1089,21 +1148,11 @@ function trainNote(text) {
 
 function toggleTraining() {
   if (trainingLocked()) return trainNote("Locked");
-  const before = $("board").getBoundingClientRect().top;
   training = !training;
   try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
   cancelIntro();
-  showTraining();
-  drawWinProb();
   trainNote(training ? "Training on" : "Training off");
-  if (reducedMotion.matches) return;
-  // The group re-centers as the graph comes or goes: glide there instead of jumping.
-  const moved = before - $("board").getBoundingClientRect().top;
-  for (const id of ["status-row", "board", "slot", "hint"]) {
-    $(id).animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }],
-      { duration: TWEEN_MS, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
-  }
-  if (training) $("winprob").animate([{ opacity: 0 }, { opacity: 1 }], TWEEN_MS);
+  animateTraining();
 }
 $("train").addEventListener("click", toggleTraining);
 
