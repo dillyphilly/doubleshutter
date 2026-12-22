@@ -345,7 +345,11 @@ function captureOldGame() {
   // Now persists through the animation. If scrolled back it is off center, so it fades with the rest.
   if (!panned) ghost.querySelectorAll(".head, .pulse").forEach((el) => el.remove());
   const labels = $("wp-labels").firstElementChild?.cloneNode(true);
-  return { fromY: +head.getAttribute("cy"), panned, ghost, labels };
+  const shownDelta = $("wp-delta");
+  const delta = shownDelta.hidden ? null : { text: shownDelta.textContent, cls: shownDelta.className };
+  const shownNum = $("wp-num");
+  const num = { text: shownNum.textContent, color: getComputedStyle(shownNum).color };
+  return { fromY: +head.getAttribute("cy"), panned, ghost, labels, delta, num };
 }
 
 function startIntro(old) {
@@ -395,6 +399,21 @@ function drawIntro(svg, { w, nowX, startX, toY, hasBaseline, baseY }) {
   if (fading && intro.labels) intro.labels.style.opacity = out;
   $("wp-labels").replaceChildren(...(fading && intro.labels ? [intro.labels] : []));
   updateWinProbText();
+  // The percentage fades out with the old game, then the starting one fades in. Only the text fades,
+  // not its chip, so it sits in a span that the next normal update replaces.
+  const text = document.createElement("span");
+  text.textContent = fading ? intro.num.text : $("wp-num").textContent;
+  if (fading) text.style.color = intro.num.color;
+  text.style.opacity = fading ? out : easeOut((t - INTRO_FADE_MS) / INTRO_FADE_MS);
+  $("wp-num").replaceChildren(text);
+  // The old delta fades out with the old game (the new game has none yet).
+  if (fading && intro.delta) {
+    const delta = $("wp-delta");
+    delta.textContent = intro.delta.text;
+    delta.className = intro.delta.cls;
+    delta.hidden = false;
+    delta.style.opacity = out;
+  }
 }
 
 // Eased progress of the animation, 1 when there is none.
@@ -595,6 +614,7 @@ function updateWinProbText() {
   delta.className = change > 0 ? "up" : change < 0 ? "down" : "flat";
   delta.textContent = prev === null ? "" : change > 0 ? `▲ ${mag}` : change < 0 ? `▼ ${mag}` : "– 0.0";
   delta.hidden = prev === null;
+  delta.style.opacity = "";
 
   // The graph labels are visual only; screen readers get the selected event here.
   $("wp-live").textContent = (scrubIndex !== null ? `${describeEvent(e)}. ` : "") +
