@@ -239,6 +239,13 @@ button.action[data-state="history"] .faces { opacity: 0; }
 .board-dice.lose .big-die { border-color: #e0645c; }
 .board-dice.lose .pip { background: #e0645c; }
 
+/* A non-optimal move: the lost win chance falls through the middle of the board (app.js). */
+.delta-drop {
+  position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none; white-space: nowrap;
+  color: #e0645c; font: 700 clamp(20px, 5.5vw, 32px) system-ui;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
 /* Viewing the deciding event: status, button and hint match its red or green. */
 #status.history.win, #status.history.lose, #hint.history.win, #hint.history.lose { color: var(--result); }
 button.action[data-state="history"].win, button.action[data-state="history"].lose { color: var(--result); box-shadow: inset 0 0 0 2px var(--result); }

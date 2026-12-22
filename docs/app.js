@@ -58,6 +58,39 @@ function showBoardDice(dice, lost) {
   }));
 }
 
+// A move that lowered the win chance drops the loss down the middle of the board (taps pass through)
+// and flashes a red border on every tile still showing.
+let drop = null;
+let flashes = [];
+const DROP_MS = 550;
+
+function clearDrop() {
+  drop?.remove();
+  drop = null;
+  flashes.forEach((f) => f.cancel());
+  flashes = [];
+}
+
+function dropDelta(before, after) {
+  clearDrop();
+  const lost = tenths(before) - tenths(after);
+  const el = drop = document.createElement("div");
+  el.className = "delta-drop";
+  el.setAttribute("aria-hidden", "true"); // the win chance line announces the change
+  el.textContent = `▼ ${lost ? (lost / 10).toFixed(1) : "<0.1"}`;
+  $("board").appendChild(el);
+  const ring = (alpha) => ({ boxShadow: `inset 0 0 0 2px rgb(224 100 92 / ${alpha})` });
+  flashes = game.visibleBoard().flatMap((row, r) => row.flatMap((value, col) => (value
+    ? [buttons[r][col].animate([ring(0), { ...ring(0.9), offset: 0.25 }, ring(0)], TWEEN_MS)]
+    : [])));
+  const fall = (px) => (reducedMotion.matches ? "translate(-50%, -50%)" : `translate(-50%, calc(-50% + ${px}px))`);
+  // Starts with the graph's slide and eases out like it, but lasts longer so the number can be read.
+  el.animate([{ transform: fall(-14) }, { transform: fall(14) }],
+    { duration: DROP_MS, easing: "cubic-bezier(0.33, 1, 0.68, 1)", fill: "both" });
+  el.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.2 }, { opacity: 0.55, offset: 0.7 }, { opacity: 0 }],
+    { duration: DROP_MS, fill: "both" }).finished.then(() => el.remove(), () => {});
+}
+
 // History cross-fade: whatever differs after `change` fades in while a copy of how it looked fades
 // out on top of it, over the same time as the graph's highlights. A fade already running is left to
 // finish (the new content just appears), so fast scrubbing never leaves things stuck half faded.
@@ -121,6 +154,9 @@ function onTile(row, index) {
     game.shut(selection);
     selection = [];
     record("shut", shut);
+    // The roll's win chance assumes the best tiles, so any drop means a better move existed.
+    const [before, after] = history.slice(-2);
+    if (after.p < before.p) dropDelta(before.p, after.p);
   } else {
     drawWinProb(); // show the picks so far above Now
   }
@@ -140,6 +176,7 @@ function roll() {
 
 function newGame() {
   const old = captureOldGame();
+  clearDrop();
   game = new DoubleShutter();
   selection = [];
   shownRoll = null;
@@ -251,6 +288,7 @@ const sumText = (tiles) => tiles.map((t) => t.value).join(" + ");
 // Renders that move into, through or out of history cross-fade; live play changes at once.
 let renderedHistory = false;
 function render() {
+  if (historyMode) clearDrop(); // it belongs to the live move only
   const fade = historyMode || renderedHistory;
   renderedHistory = historyMode;
   if (!fade) return paintBoard();
