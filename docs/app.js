@@ -1171,13 +1171,23 @@ $("new").addEventListener("click", newGame);
 // A history entry for a turn played at once (no animation).
 const playedEntry = (kind, p, roll, tiles) => ({ p, kind, turn: game.turnCount, roll, tiles, ...snapshot() });
 
-// Easter egg: holding the ? for three seconds plays out the rarest possible winning game.
-const EGG_HOLD_MS = 3000;
-let eggTimer = null;
-let eggPlayed = false; // the hold that played it must not also open the rules
+// Hidden long presses on the header, three seconds each.
+const HOLD_SECRET_MS = 3000;
 
+// Calls `action` when `el` is held down that long.
+function onLongPress(el, action) {
+  let timer = null;
+  const cancel = () => clearTimeout(timer);
+  el.addEventListener("pointerdown", (e) => {
+    cancel();
+    if (e.button === 0) timer = setTimeout(action, HOLD_SECRET_MS);
+  });
+  for (const type of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(type, cancel);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+// Easter egg: holding the title plays out the rarest possible winning game.
 function playRarestWin() {
-  eggPlayed = true;
   clearDrop();
   game = new DoubleShutter();
   selection = [];
@@ -1199,16 +1209,23 @@ function playRarestWin() {
   celebrateWin();
 }
 
+onLongPress($("title"), playRarestWin);
+
+// Holding the ? forgets everything the game has saved on this device and starts over, as on a first
+// visit. Only the game's own keys: other pages on the same site share this storage.
+let didReset = false; // the hold that reset must not also open the rules
+function resetDevice() {
+  didReset = true;
+  try {
+    Object.keys(localStorage).filter((key) => key.startsWith("ds-")).forEach((key) => localStorage.removeItem(key));
+  } catch { /* storage unavailable: nothing was saved */ }
+  location.reload();
+}
+
 const rulesBtn = $("rules-btn");
-const cancelEgg = () => clearTimeout(eggTimer);
-rulesBtn.addEventListener("pointerdown", (e) => {
-  eggPlayed = false;
-  cancelEgg();
-  if (e.button === 0) eggTimer = setTimeout(playRarestWin, EGG_HOLD_MS);
-});
-for (const type of ["pointerup", "pointerleave", "pointercancel"]) rulesBtn.addEventListener(type, cancelEgg);
-rulesBtn.addEventListener("contextmenu", (e) => e.preventDefault()); // long press
-rulesBtn.addEventListener("click", (e) => { if (!eggPlayed || e.detail === 0) $("rules").showModal(); });
+onLongPress(rulesBtn, resetDevice);
+rulesBtn.addEventListener("click", (e) => { if (!didReset || e.detail === 0) $("rules").showModal(); });
+rulesBtn.addEventListener("pointerdown", () => { didReset = false; });
 
 // ---- Tutorial ---------------------------------------------------------------
 // Lessons run on a practice game. The player's own game and training setting come back afterwards.
