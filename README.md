@@ -51,7 +51,7 @@ python3 -m venv .venv
 | --- | --- |
 | `run.py` | Qt GUI (PySide6) and entry point |
 | `game.py` | Game engine: rules, dice and move search, with no UI code |
-| `docs/` | Web version: `index.html`, `style.css`, `app.js` (UI), `game.js` (engine port of `game.py`) |
+| `docs/` | Web version: `index.html`, `style.css`, `app.js` (UI), `game.js` (engine port of `game.py`), `tutorial.js` (guided lessons) |
 
 ## Note
 

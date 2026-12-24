@@ -304,3 +304,61 @@ button.wp-step svg {
 .wp-ev.roll.win, .wp-ev.roll.lose, .wp-ev.win .mini, .wp-ev.lose .mini { color: var(--result); }
 button.wp-step { transition: opacity 0.18s linear; }
 button.action.instant, button.action.instant .label, button.action.instant .faces { transition: none; }
+
+/* ---- Tutorial (tutorial.js) ---- */
+body.tutoring header { display: none; }
+#tutorial {
+  display: flex; flex-direction: column; gap: 6px; min-height: 148px;
+  width: calc(100% - 16px); max-width: 744px; margin: calc(env(safe-area-inset-top) + 8px) auto 0; padding: 10px 14px;
+  background: #262c3b; border: 1px solid #3b4a6b; border-radius: 14px; text-align: center;
+}
+#tut-count { margin: 0; min-height: 1em; color: var(--muted); font-size: 0.75rem; line-height: 1; }
+#tut-text { flex: 1; display: flex; align-items: center; justify-content: center; margin: 0; }
+.tut-buttons { display: flex; justify-content: space-between; min-height: 44px; }
+#tut-skip { background: transparent; color: var(--muted); }
+#tut-next { margin-left: auto; }
+.replays { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The thing to tap: a subtle pulse inside its own edges, so nothing cuts it off and neighbours never overlap. */
+[data-tut], #tut-next { outline: 3px solid #fff; outline-offset: -4px; animation: tut-pulse 1.2s ease-in-out infinite; }
+.tile.selected[data-tut] { animation: none; outline-offset: -3px; }
+[data-tut][data-gesture] { outline: 0; animation: none; } /* the finger shows what to do */
+@keyframes tut-pulse { 50% { outline-color: var(--accent); filter: brightness(1.4); } }
+/* Something to look at rather than tap. */
+[data-tut-look] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+/* When the card's button is the way on, the game steps back. A big button that isn't the target does too. */
+body.tutoring :is(#status-row, #board, #slot, #hint) { transition: opacity 0.2s; }
+body.tut-card-action :is(#status-row, #board, #slot, #hint) { opacity: 0.3; }
+body.tutoring:not(.tut-card-action) #roll:is([data-state="idle"], [data-state="history"]):not([data-tut]) { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { [data-tut], #tut-next { animation: none; } }
+
+/* Gesture hints: a fingertip that presses and holds (its ring filling), or swipes across. */
+#tut-gesture { position: fixed; z-index: 20; pointer-events: none; transition: opacity 0.15s; }
+#tut-gesture.touching { opacity: 0; }
+#tut-gesture .finger, #tut-gesture .finger::before {
+  position: absolute; border-radius: 50%;
+}
+#tut-gesture .finger {
+  left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  background: rgb(255 255 255 / 0.2); border: 1.5px solid rgb(255 255 255 / 0.55);
+}
+/* The ring sweeps round the fingertip while it stays down. */
+@property --held { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+#tut-gesture[data-kind="hold"] .finger { animation: tut-press 2.2s ease-in-out infinite; }
+#tut-gesture[data-kind="hold"] .finger::before {
+  content: ""; inset: -8px; background: conic-gradient(rgb(242 193 78 / 0.7) var(--held), transparent 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 82%, #000 84%); mask: radial-gradient(closest-side, transparent 82%, #000 84%);
+  animation: tut-held 2.2s linear infinite;
+}
+@keyframes tut-press { 0% { transform: scale(1.3); opacity: 0; } 15%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+@keyframes tut-held { 0%, 15% { --held: 0deg; } 80%, 100% { --held: 360deg; } }
+/* A swipe leaves a short trail behind the fingertip. */
+#tut-gesture[data-kind^="swipe"] .finger { animation: tut-swipe 2.2s ease-in-out infinite; }
+#tut-gesture[data-kind="swipe-left"] .finger { animation-name: tut-swipe-left; }
+#tut-gesture[data-kind^="swipe"] .finger::before {
+  content: ""; right: 50%; top: 3px; width: 44px; height: 15px; border-radius: 999px; z-index: -1;
+  background: linear-gradient(to left, rgb(255 255 255 / 0.18), transparent);
+}
+#tut-gesture[data-kind="swipe-left"] .finger::before { right: auto; left: 50%; transform: scaleX(-1); }
+@keyframes tut-swipe { 0% { left: 22%; opacity: 0; } 15% { opacity: 1; } 75% { left: 78%; opacity: 1; } 100% { left: 78%; opacity: 0; } }
+@keyframes tut-swipe-left { 0% { left: 78%; opacity: 0; } 15% { opacity: 1; } 75% { left: 22%; opacity: 1; } 100% { left: 22%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #tut-gesture .finger, #tut-gesture .finger::before { animation: none !important; } }

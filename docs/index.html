@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Double Shutter</title>
-  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="stylesheet" href="style.css?v=70">
 </head>
 <body class="no-training">
   <header>
@@ -14,6 +14,18 @@
     </div>
     <button id="rules-btn" class="icon" aria-label="Rules">?</button>
   </header>
+
+  <!-- Guided lesson card (tutorial.js). It takes the header's place while a lesson runs. -->
+  <section id="tutorial" aria-label="Tutorial" hidden>
+    <p id="tut-count"></p>
+    <p id="tut-text" aria-live="polite"></p>
+    <div class="tut-buttons">
+      <button type="button" id="tut-skip"></button>
+      <button type="button" id="tut-next" class="primary"></button>
+    </div>
+  </section>
+
+  <div id="tut-gesture" aria-hidden="true" hidden><span class="finger"></span></div>
 
   <main>
     <div id="play">
@@ -51,6 +63,10 @@
       <li>Shut every tile to win. If no combination matches your roll, the game ends.</li>
       <li><b>Training mode</b> (the cap) shows win chances, move feedback and undo. Set it before your first roll.</li>
     </ul>
+    <p class="replays">
+      <button type="button" id="replay-basics">Replay tutorial</button>
+      <button type="button" id="replay-training">Training mode lesson</button>
+    </p>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 
@@ -65,6 +81,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=88"></script>
+  <script type="module" src="app.js?v=95"></script>
 </body>
 </html>

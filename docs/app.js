@@ -1,5 +1,6 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate } from "./celebrate.js?v=4";
+import { createTutorial } from "./tutorial.js?v=7";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -168,7 +169,7 @@ function onTile(row, index) {
     drawWinProb(); // show the picks so far above Now
   }
   render();
-  if (game.won) celebrateWin();
+  if (game.won && !tutorial.active) celebrateWin(); // the lesson cheers for itself
 }
 
 const celebrateWin = () => celebrate({ turns: game.turnCount, training });
@@ -294,13 +295,18 @@ function render() {
   if (historyMode) clearDrop(); // it belongs to the live move only
   const fade = historyMode || renderedHistory;
   renderedHistory = historyMode;
-  if (!fade) return paintBoard();
+  if (!fade) {
+    paintBoard();
+    tutorial.check();
+    return;
+  }
   const rollBtn = $("roll");
   rollBtn.classList.add("instant");
   crossFade([...buttons.flat(), boardDice, $("status"), $("hint")], paintBoard);
   // The big button switches at once: its usual CSS transitions are held off for this change.
   void rollBtn.offsetWidth; // apply the new look before transitions come back
   rollBtn.classList.remove("instant");
+  tutorial.check();
 }
 
 function paintBoard() {
@@ -749,7 +755,7 @@ function drawWinProb() {
   const nowLevel = reverting?.applied ? Math.min(1, elapsed / TWEEN_MS) : cutLevel;
   const level = (i) => (i > keep ? cutLevel : 1);
   const tail = svgEl("g", { opacity: cutLevel });
-  const ahead = svgEl("g", { opacity: nowLevel }); // Now and the dashed run to it
+  const ahead = svgEl("g", { opacity: nowLevel }); // the Now marker
   const trace = (from, to) => {
     const pts = [];
     for (let i = from; i <= to; i++) pts.push(`${x(i).toFixed(1)},${y(pAt(i)).toFixed(1)}`);
@@ -765,8 +771,10 @@ function drawWinProb() {
     g.append(svgEl("path", { class: "line", d: `M${pts[0]} L${pts.slice(1).join(" L")}` }));
   }
   slide.append(tail);
-  // Dashed run from the last event to Now.
-  ahead.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
+  // Dashed run from the last event to Now. It goes under the nodes, so it never crosses the last one.
+  const run = svgEl("g", { opacity: nowLevel });
+  slide.insertBefore(run, tail);
+  run.append(svgEl("line", { class: "pending", x1: x(last), x2: nowX, y1: nowY, y2: nowY }));
   // Rolls are hollow dots, completed moves are filled. Every event is a tappable node.
   // Once the game is decided, the final event is colored red (loss) or green (win), selected or not.
   const result = (i) => (game.isOver && i === last ? (game.won ? "win" : "lose") : "");
@@ -1049,6 +1057,7 @@ for (const [id, dir] of [["wp-prev", -1], ["wp-next", 1]]) {
     release();
     stepping = true;
     stepNode(dir);
+    if (tutorial.active && !tutorial.holdable) return; // most lesson steps want a single step
     let gap = HOLD_FIRST_MS;
     const repeat = () => {
       stepNode(dir);
@@ -1136,12 +1145,20 @@ function animateTraining() {
   trainFrame = requestAnimationFrame(step);
 }
 
+function saveTraining() {
+  try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
+}
+
 function toggleTraining() {
   if (trainingLocked()) return;
   training = !training;
-  try { localStorage.setItem("ds-training", training ? "1" : "0"); } catch { /* storage unavailable */ }
+  saveTraining();
   cancelIntro();
   animateTraining();
+  if (training && !seen("ds-training-lesson")) {
+    markSeen("ds-training-lesson");
+    tutorial.offerTraining();
+  }
 }
 $("train").addEventListener("click", toggleTraining);
 
@@ -1150,6 +1167,9 @@ $("version").textContent = `v${new URL(import.meta.url).searchParams.get("v") ??
 
 $("roll").addEventListener("click", roll);
 $("new").addEventListener("click", newGame);
+
+// A history entry for a turn played at once (no animation).
+const playedEntry = (kind, p, roll, tiles) => ({ p, kind, turn: game.turnCount, roll, tiles, ...snapshot() });
 
 // Easter egg: holding the ? for three seconds plays out the rarest possible winning game.
 const EGG_HOLD_MS = 3000;
@@ -1164,16 +1184,15 @@ function playRarestWin() {
   shownRoll = null;
   history = [startEntry()];
   resetWinProbView();
-  const entry = (kind, p, roll, tiles) => ({ p, kind, turn: game.turnCount, roll, tiles, ...snapshot() });
   for (const { roll, tiles } of rarestWin()) {
     // Any faces that add up to the roll will do; a single die ignores the second one.
     const faces = [1, 2, 3, 4, 5, 6].filter((a) => game.diceToRoll === 1 ? a === roll : roll - a >= 1 && roll - a <= 6);
     const first = faces[Math.floor(Math.random() * faces.length)];
     game.rolls.push([first, game.diceToRoll === 1 ? 1 : roll - first]);
     game.roll();
-    history.push(entry("roll", winChanceAfterRoll(game), roll, null));
+    history.push(playedEntry("roll", winChanceAfterRoll(game), roll, null));
     game.shut(tiles);
-    history.push(entry("shut", winChanceBefore(game), null, tiles));
+    history.push(playedEntry("shut", winChanceBefore(game), null, tiles));
   }
   render();
   drawWinProb();
@@ -1191,14 +1210,85 @@ for (const type of ["pointerup", "pointerleave", "pointercancel"]) rulesBtn.addE
 rulesBtn.addEventListener("contextmenu", (e) => e.preventDefault()); // long press
 rulesBtn.addEventListener("click", (e) => { if (!eggPlayed || e.detail === 0) $("rules").showModal(); });
 
-// Show the rules automatically on a first visit.
-try {
-  if (!localStorage.getItem("ds-seen-rules")) {
-    localStorage.setItem("ds-seen-rules", "1");
-    $("rules").showModal();
-  }
-} catch { /* storage unavailable: skip the auto-open */ }
+// ---- Tutorial ---------------------------------------------------------------
+// Lessons run on a practice game. The player's own game and training setting come back afterwards.
+let ownGame = null;
+
+function swapGame(next) {
+  finishRevert();
+  clearDrop();
+  cancelAnimationFrame(trainFrame);
+  resetWinProbView();
+  ({ game, history, training } = next);
+  selection = [];
+  shownRoll = null;
+  trainShown = training ? 1 : 0;
+  endTraining(); // apply the training setting at once, with no animation
+  render();
+  drawWinProb();
+}
+
+const tutorial = createTutorial({
+  begin(withTraining) {
+    ownGame = { game, history, training };
+    game = new DoubleShutter();
+    swapGame({ game, history: [startEntry()], training: withTraining });
+  },
+  // Put the player's game back, or, given `fresh`, start a new one with training on or off.
+  end(fresh) {
+    if (fresh) {
+      game = new DoubleShutter();
+      swapGame({ game, history: [startEntry()], training: fresh.training });
+      saveTraining();
+    } else swapGame(ownGame);
+    ownGame = null;
+  },
+  // Fix the dice for the next roll.
+  deal(dice) { game.rolls[game.turnCount] = dice; },
+  jump(board, turn) {
+    game.restore({ board, dice: [], turn });
+    swapGame({ game, history: [{ ...startEntry(), turn }], training });
+  },
+  tile: (row, col) => buttons[row][col],
+  // Skip ahead by playing turns at once, with no animation: [dice, [[row, col], ...]] each.
+  play(turns) {
+    for (const [dice, spots] of turns) {
+      game.rolls[game.turnCount] = dice;
+      game.roll();
+      history.push(playedEntry("roll", winChanceAfterRoll(game), game.currentRoll, null));
+      const visible = game.visibleBoard();
+      const tiles = spots.map(([row, index]) => ({ row, index, value: visible[row][index] }));
+      game.shut(tiles);
+      history.push(playedEntry("shut", winChanceBefore(game), null, tiles));
+    }
+    render();
+    drawWinProb();
+  },
+  state: () => ({
+    turn: game.turnCount, pending: game.awaitingMove, won: game.won,
+    viewing: historyMode, events: history.length, at: viewIndex ?? history.length,
+    moving: !!(drag || panAnim), // the graph is being dragged or is still coasting
+  }),
+});
+
+// Storage may be unavailable; then nothing opens or is offered on its own.
+function seen(key) {
+  try { return !!localStorage.getItem(key); } catch { return true; }
+}
+function markSeen(key) {
+  try { localStorage.setItem(key, "1"); } catch { /* storage unavailable */ }
+}
+
+for (const [id, lesson] of [["replay-basics", "basics"], ["replay-training", "training"]]) {
+  $(id).addEventListener("click", () => {
+    $("rules").close();
+    if (lesson === "training") markSeen("ds-training-lesson");
+    tutorial.start(lesson);
+  });
+}
 
 showTraining();
 render();
 drawWinProb();
+// First visit: start the guided game. Anyone who has already seen the rules isn't interrupted.
+if (!seen("ds-seen-rules")) tutorial.start("basics", () => markSeen("ds-seen-rules"));
