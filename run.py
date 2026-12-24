@@ -8,9 +8,10 @@ reveals the top tile in its column. Shut every tile to win.
 """
 
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -228,6 +229,7 @@ class GameWindow(QWidget):
 def main() -> int:
     app = QApplication(sys.argv)
     app.setStyleSheet(STYLE)
+    app.setWindowIcon(QIcon(str(Path(__file__).parent / "docs/icons/desktop-512.png")))
     window = GameWindow()
     window.show()
     return app.exec()

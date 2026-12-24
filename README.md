@@ -1,4 +1,4 @@
-# Double Shutter
+# <img src="docs/icons/icon.svg" alt="" width="40" align="top"> Double Shutter
 
 "Shut the Super Box!" — a desktop (Qt) solitaire version of the dice game
 [Double Shutter](https://blueorangegames.com/games/doubleshutter), a two-row take on

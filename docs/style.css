@@ -22,6 +22,12 @@ header {
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
 /* The title stays centered; the version chip hangs off its right edge. */
 .title { grid-column: 2; position: relative; justify-self: center; }
+/* The logo hangs off the left edge. Part of the title, so holding it works the same. */
+h1 { position: relative; }
+h1::before {
+  content: ""; position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 4px;
+  width: 30px; height: 30px; background: url(icons/icon.svg) center / contain no-repeat;
+}
 .version {
   position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px;
   padding: 1px 8px; border-radius: 999px; background: #2a3040; color: var(--muted);
@@ -141,6 +147,10 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog button { min-height: 44px; }
+#rules h2 { display: flex; align-items: center; gap: 10px; }
+#rules .logo { width: 40px; height: 40px; }
+#celebrate .logo { flex: none; width: 48px; height: 48px; align-self: center; }
+@media (max-height: 500px) { #celebrate .logo { display: none; } } /* a phone on its side has no room */
 
 /* ---- Win celebration (celebrate.js): a full-screen layer of confetti with the card on top ---- */
 #celebrate {
