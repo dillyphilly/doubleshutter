@@ -1,5 +1,5 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
-import { celebrate } from "./celebrate.js?v=4";
+import { celebrate, reopenCelebration } from "./celebrate.js?v=5";
 import { createTutorial } from "./tutorial.js?v=7";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
@@ -48,6 +48,18 @@ const boardDice = document.createElement("div");
 boardDice.className = "board-dice";
 boardDice.setAttribute("aria-hidden", "true"); // the hint line says the roll
 $("board").appendChild(boardDice);
+
+// Once the win card is closed, this sits over the empty board and brings it back.
+const shareWin = document.createElement("button");
+shareWin.type = "button";
+shareWin.className = "share-win";
+shareWin.hidden = true;
+shareWin.setAttribute("aria-label", "Share your win");
+shareWin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/>'
+  + '<path d="M8 11H6v10h12V11h-2"/></svg>';
+shareWin.addEventListener("click", reopenCelebration);
+$("board").appendChild(shareWin);
+let celebratedGame = null; // the game whose win has a card to go back to (never a lesson's)
 
 function showBoardDice(dice, lost) {
   boardDice.classList.toggle("on", !!dice);
@@ -172,7 +184,11 @@ function onTile(row, index) {
   if (game.won && !tutorial.active) celebrateWin(); // the lesson cheers for itself
 }
 
-const celebrateWin = () => celebrate({ turns: game.turnCount, training });
+function celebrateWin() {
+  celebratedGame = game;
+  celebrate({ turns: game.turnCount, training });
+  render(); // brings in the share button behind the card
+}
 
 function roll() {
   if (reverting) return;
@@ -364,6 +380,7 @@ function paintBoard() {
   // A dice-red outline marks the roll that lost the game.
   const lostRoll = game.isOver && !game.won && viewIndex === history.length - 1;
   showBoardDice(ev?.kind === "roll" ? ev.dice : null, lostRoll);
+  shareWin.hidden = !!ev || !game.won || celebratedGame !== game;
   // Viewing the deciding event: the text and button take its red or green.
   const decided = !!ev && game.isOver && viewIndex === history.length - 1;
   for (const el of [$("board"), status, $("hint"), rollBtn]) {

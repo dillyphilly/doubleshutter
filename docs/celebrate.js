@@ -162,6 +162,15 @@ export function celebrate({ turns, training }) {
   }, reducedMotion.matches ? 0 : CARD_DELAY_MS);
 }
 
+// Show the last win's card again, as it was, without the fanfare.
+export function reopenCelebration() {
+  if (!win || dialog.open) return;
+  shareBtn.textContent = "Share";
+  card.classList.add("on");
+  dialog.showModal();
+  shareBtn.focus();
+}
+
 function closeCelebration() {
   if (dialog.open) dialog.close();
 }

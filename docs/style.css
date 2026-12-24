@@ -107,6 +107,14 @@ main {
 
 [hidden] { display: none !important; }
 
+/* The way back to the win card, over the middle of the emptied board. */
+button.share-win {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+  width: 72px; height: 72px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+}
+button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
 /* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; display: flex; gap: 8px; }
 #hint { height: 1.4em; margin: var(--gap) 0 0; }
