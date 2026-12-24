@@ -2,8 +2,7 @@
 Double Shutter - "Shut the Super Box!"  (Qt GUI)
 
 Roll the dice, then click tiles that add up to your roll. Shutting a bottom tile
-reveals the top tile in its column. Shut every tile to win; otherwise your score
-is the remaining visible tiles read left-to-right as one number (lower is better).
+reveals the top tile in its column. Shut every tile to win.
 
 @author Dylan Phillips
 """
@@ -166,7 +165,7 @@ class GameWindow(QWidget):
         if self.game.won:
             text = "🥇 YOU SHUT THE BOX!!"
         else:
-            text = f"Game over — you scored {self.game.final_score:,}."
+            text = "Game over — no tiles add up to your roll."
         QMessageBox.information(self, "Double Shutter", text)
 
     # ---------------------------------------------------------------- display
@@ -217,10 +216,10 @@ class GameWindow(QWidget):
 
         if g.is_over:
             self.status.setText(
-                "🥇 You shut the box!" if g.won else f"Game over — score {g.final_score:,}"
+                "🥇 You shut the box!" if g.won else "Game over"
             )
         else:
-            self.status.setText(f"Turn {g.turn_count + (0 if g.dice else 1)}   ·   Score if stuck: {g.score():,}")
+            self.status.setText(f"Turn {g.turn_count + (0 if g.dice else 1)}")
 
         self.roll_btn.setText("Play again" if g.is_over else "Roll")
         self.roll_btn.setEnabled(g.is_over or not g.dice)

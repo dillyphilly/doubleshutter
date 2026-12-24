@@ -14,13 +14,12 @@ export class DoubleShutter {
     ];
     this.turnCount = 0;
     this.dice = [];
-    this.finalScore = null;
+    this.isOver = false;
     this.rolls = []; // both dice for each turn, kept so a reverted turn rolls the same again
   }
 
   get currentRoll() { return this.dice.reduce((a, b) => a + b, 0); }
-  get isOver() { return this.finalScore !== null; }
-  get won() { return this.finalScore === 0; }
+  get won() { return this.isOver && this.visibleSum() === 0; }
   get awaitingMove() { return this.dice.length > 0 && !this.isOver; }
   get diceToRoll() { return this.visibleSum() > SINGLE_DIE_THRESHOLD ? 2 : 1; }
 
@@ -31,7 +30,7 @@ export class DoubleShutter {
     const die = () => 1 + Math.floor(Math.random() * 6);
     const pair = (this.rolls[this.turnCount - 1] ??= [die(), die()]);
     this.dice = pair.slice(0, this.diceToRoll);
-    if (this.moveOptions().length === 0) this.finalScore = this.score();
+    if (this.moveOptions().length === 0) this.isOver = true;
     return this.dice;
   }
 
@@ -40,7 +39,7 @@ export class DoubleShutter {
     this.board = board.map((r) => [...r]);
     this.dice = [...dice];
     this.turnCount = turn;
-    this.finalScore = null;
+    this.isOver = false;
   }
 
   // tiles: [{row, index}]
@@ -53,7 +52,7 @@ export class DoubleShutter {
     }
     for (const t of tiles) this.board[t.row][t.index] = 0;
     this.dice = [];
-    if (this.score() === 0) this.finalScore = 0;
+    if (this.visibleSum() === 0) this.isOver = true;
   }
 
   // A top tile is only visible once the bottom tile in its column is shut.
@@ -70,16 +69,6 @@ export class DoubleShutter {
 
   visibleSum() {
     return this.visibleBoard().flat().reduce((a, b) => a + b, 0);
-  }
-
-  // Remaining visible tile values joined left-to-right into one number.
-  score() {
-    const [bottom, top] = this.visibleBoard();
-    let digits = "";
-    for (let i = 0; i < BOARD_SIZE; i++) {
-      if (bottom[i] || top[i]) digits += String(bottom[i] + top[i]);
-    }
-    return digits ? Number(digits) : 0;
   }
 
   moveOptions() {

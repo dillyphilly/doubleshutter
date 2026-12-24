@@ -1,4 +1,4 @@
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=6";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate } from "./celebrate.js?v=4";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
@@ -9,7 +9,7 @@ let game = new DoubleShutter();
 let selection = [];
 // Every event (the start, each roll, each completed move) keeps its win chance and a snapshot of
 // the board, so the graph can show any past position.
-const snapshot = () => ({ board: game.board.map((r) => [...r]), dice: [...game.dice], score: game.score() });
+const snapshot = () => ({ board: game.board.map((r) => [...r]), dice: [...game.dice] });
 const startEntry = () => ({ p: winChanceBefore(game), kind: "start", turn: 0, ...snapshot() });
 let history = [startEntry()];
 

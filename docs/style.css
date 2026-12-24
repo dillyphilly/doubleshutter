@@ -5,6 +5,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
+/* The app only ever scrolls vertically. */
+html { overflow-x: hidden; overscroll-behavior-x: none; }
 body {
   margin: 0; background: var(--bg); color: var(--fg);
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -166,6 +168,7 @@ dialog button { min-height: 44px; }
 #winprob { --k: 1; --g: 1.3; --wp-h: calc(84px * var(--g)); margin: calc(22px * var(--k)) auto 0; width: 100%; }
 #wp-chart {
   position: relative; height: var(--wp-h); touch-action: none; cursor: grab;
+  overflow: hidden; /* panned labels and lines must not widen the page */
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18%, #000 82%, transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, #000 18%, #000 82%, transparent 100%);
 }

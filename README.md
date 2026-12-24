@@ -44,15 +44,13 @@ python3 -m venv .venv
   the roll. Tiles that can't be part of a valid combination are greyed out.
 - Shutting a bottom tile reveals the top tile in the same column.
 - The game ends when you shut every tile (you win) or when no combination matches your roll.
-- **Score:** the remaining visible tiles, read left to right and joined into one number
-  (e.g. tiles 2, 5 and 9 left = 259). Lower is better; 0 means you shut the box.
 
 ## Project layout
 
 | File | Purpose |
 | --- | --- |
 | `run.py` | Qt GUI (PySide6) and entry point |
-| `game.py` | Game engine: rules, dice, move search and scoring, with no UI code |
+| `game.py` | Game engine: rules, dice and move search, with no UI code |
 | `docs/` | Web version: `index.html`, `style.css`, `app.js` (UI), `game.js` (engine port of `game.py`) |
 
 ## Note

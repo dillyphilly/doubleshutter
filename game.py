@@ -42,7 +42,7 @@ class DoubleShutter:
         ]
         self.turn_count: int = 0
         self.dice: list[int] = []
-        self.final_score: int | None = None
+        self.is_over: bool = False
 
     # ------------------------------------------------------------------ state
 
@@ -53,15 +53,11 @@ class DoubleShutter:
     @property
     def awaiting_move(self) -> bool:
         """True once dice are rolled and a legal move is still to be made."""
-        return bool(self.dice) and self.final_score is None
-
-    @property
-    def is_over(self) -> bool:
-        return self.final_score is not None
+        return bool(self.dice) and not self.is_over
 
     @property
     def won(self) -> bool:
-        return self.final_score == 0
+        return self.is_over and self.visible_sum() == 0
 
     @property
     def dice_to_roll(self) -> int:
@@ -76,7 +72,7 @@ class DoubleShutter:
         self.turn_count += 1
         self.dice = [random.randint(1, 6) for _ in range(self.dice_to_roll)]
         if not self.move_options():
-            self.final_score = self.score()
+            self.is_over = True
         return self.dice
 
     def shut(self, tiles: list[TileMove]) -> None:
@@ -89,8 +85,8 @@ class DoubleShutter:
         for t in tiles:
             self.board[t.row][t.index] = 0
         self.dice = []
-        if self.score() == 0:
-            self.final_score = 0
+        if self.visible_sum() == 0:
+            self.is_over = True
 
     # ---------------------------------------------------------------- queries
 
@@ -108,16 +104,6 @@ class DoubleShutter:
 
     def visible_sum(self) -> int:
         return sum(sum(row) for row in self.visible_board())
-
-    def score(self) -> int:
-        """Concatenate remaining visible tile values left-to-right into an integer."""
-        visible = self.visible_board()
-        digits = "".join(
-            str(bot + top)
-            for bot, top in zip(visible[Row.BOTTOM], visible[Row.TOP])
-            if bot or top
-        )
-        return int(digits) if digits else 0
 
     def move_options(self) -> list[list[TileMove]]:
         """All valid tile combinations matching the current roll."""
