@@ -14,9 +14,16 @@ body {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
+/* iOS home screen web apps blur the top of the page unless a fixed, solid bar sits there: WebKit then
+   fills the edge with the bar's colour instead. It must be more than 10px tall, even with no inset. */
+#top-edge {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  height: max(12px, env(safe-area-inset-top)); background: var(--bg);
+}
+
 header {
   display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
-  padding: calc(env(safe-area-inset-top) + 6px) 8px 0;
+  padding: calc(env(safe-area-inset-top) + 12px) 8px 0;
   max-width: 760px; width: 100%; margin: 0 auto;
 }
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
@@ -319,7 +326,7 @@ button.action.instant, button.action.instant .label, button.action.instant .face
 body.tutoring header { display: none; }
 #tutorial {
   display: flex; flex-direction: column; gap: 6px; min-height: 148px;
-  width: calc(100% - 16px); max-width: 744px; margin: calc(env(safe-area-inset-top) + 8px) auto 0; padding: 10px 14px;
+  width: calc(100% - 16px); max-width: 744px; margin: calc(env(safe-area-inset-top) + 12px) auto 0; padding: 10px 14px;
   background: #262c3b; border: 1px solid #3b4a6b; border-radius: 14px; text-align: center;
 }
 #tut-count { margin: 0; min-height: 1em; color: var(--muted); font-size: 0.75rem; line-height: 1; }
