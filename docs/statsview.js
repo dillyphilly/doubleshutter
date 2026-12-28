@@ -1,7 +1,7 @@
 // The stats screen: streaks, a calendar of the days played, and lifetime numbers.
 
-import { summarize, localDay } from "./stats.js?v=1";
-import { loadGames } from "./store.js?v=1";
+import { summarize, localDay } from "./stats.js?v=2";
+import { loadGames } from "./store.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -23,8 +23,16 @@ function el(tag, className, text = "") {
   return node;
 }
 
-/** `watch(game, lowAt)` plays back a saved game, opening on that event. */
-export function createStatsView({ watch }) {
+const STATUS = {
+  syncing: "Syncing…", synced: "Up to date", offline: "Couldn’t sync. Your games are saved here for now.",
+  "signed-out": "You’ve been signed out. Sign in to keep syncing.",
+};
+
+/**
+ * `watch(game, lowAt)` plays back a saved game, opening on that event. `sync` is from sync.js; call
+ * `refresh()` when it reports a change.
+ */
+export function createStatsView({ watch, sync }) {
   const dialog = $("stats");
   let stats = null;
   let month = null; // the first of the month on show
@@ -102,6 +110,63 @@ export function createStatsView({ watch }) {
     );
   }
 
+  // ---- Account ---------------------------------------------------------------
+  let asking = null; // "signout" or "delete" while waiting for the player to confirm
+  let problem = "";
+
+  function showAccount() {
+    const { account, available, status } = sync.state;
+    const signedOut = status === "signed-out";
+    $("account").hidden = !account && !available;
+    $("account-guest").hidden = !!account;
+    $("account-user").hidden = !account;
+    $("account-signin").hidden = !available || (!!account && !signedOut);
+    $("account-email").textContent = account?.email ?? "";
+    $("account-status").textContent = STATUS[status];
+    $("account-problem").textContent = problem;
+    $("account-actions").hidden = !account || !!asking;
+    $("account-delete").hidden = signedOut; // the server needs to know who is asking
+    $("account-confirm").hidden = !asking;
+    $("account-question").textContent = asking === "delete"
+      ? "Delete your account and its synced games for good? Games on this device stay here."
+      : "Sign out? Your games stay in your account and leave this device.";
+    $("account-yes").textContent = asking === "delete" ? "Delete account" : "Sign out";
+    $("stats-where").textContent = account ? "" : "Stats are saved in this browser only.";
+  }
+
+  function ask(what) {
+    asking = what;
+    problem = "";
+    showAccount();
+    if (what) $("account-no").focus();
+  }
+  $("account-signin").addEventListener("click", () => sync.signIn());
+  $("account-signout").addEventListener("click", () => ask("signout"));
+  $("account-delete").addEventListener("click", () => ask("delete"));
+  $("account-no").addEventListener("click", () => ask(null));
+  $("account-yes").addEventListener("click", async () => {
+    const deleting = asking === "delete";
+    $("account-yes").disabled = true;
+    try {
+      await (deleting ? sync.deleteAccount() : sync.signOut());
+    } catch {
+      problem = `Couldn’t ${deleting ? "delete your account" : "sign out"}. Check your connection and try again.`;
+    }
+    $("account-yes").disabled = false;
+    asking = null;
+    refresh();
+  });
+
+  // Everything that depends on the saved games or the account. The month on show stays put.
+  function refresh() {
+    if (!dialog.open) return;
+    stats = summarize(loadGames());
+    showStreaks();
+    showMonth();
+    showNumbers();
+    showAccount();
+  }
+
   const turnMonth = (by) => {
     month = new Date(month.getFullYear(), month.getMonth() + by, 1);
     showMonth();
@@ -112,16 +177,16 @@ export function createStatsView({ watch }) {
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // outside the card
 
   return {
-    /** `saved` is false when this browser couldn't store the latest game. */
-    open(saved) {
+    refresh,
+    /** `saved` is false when this browser couldn't store the latest game; `message` is about signing in. */
+    open(saved, message = "") {
       const now = new Date();
-      stats = summarize(loadGames());
       month = new Date(now.getFullYear(), now.getMonth(), 1);
-      showStreaks();
-      showMonth();
-      showNumbers();
+      asking = null;
+      problem = message;
       $("stats-unsaved").hidden = saved;
       dialog.showModal();
+      refresh();
       dialog.querySelector(".card").scrollTop = 0;
     },
   };

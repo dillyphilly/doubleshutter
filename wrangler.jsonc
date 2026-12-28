@@ -1,7 +1,17 @@
 {
   "name": "doubleshutter",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-27",
-  // Static site: no Worker script, just the files in docs/.
-  "assets": { "directory": "./docs" },
-  "routes": [{ "pattern": "doubleshutter.io", "custom_domain": true }]
+  // The files in docs/ are served as they are; only the API runs the Worker.
+  "assets": { "directory": "./docs", "run_worker_first": ["/api/*"] },
+  "routes": [{ "pattern": "doubleshutter.io", "custom_domain": true }],
+  // Otherwise `wrangler dev` presents itself as doubleshutter.io, and Google sign-in returns there.
+  "dev": { "host": "localhost:8787" },
+  // Accounts and synced games. See "Accounts" in the README for the one-time setup.
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "doubleshutter",
+    "database_id": "dd17c54a-38e2-411f-ae13-ec50aa7b9551",
+    "migrations_dir": "migrations"
+  }]
 }

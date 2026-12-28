@@ -21,30 +21,43 @@ export function turnsOf(events, rolls) {
 }
 
 /**
- * Plays saved turns again. Returns the game and its events: the start, each roll and each move, with
- * the win chance and board after it. Throws if the dice or moves break the rules.
+ * Plays saved turns by the rules and returns the game, throwing if the dice or moves break them.
+ * `onEvent(game, kind, tiles)` is called after each roll and move. Working out no win chances, this
+ * is quick enough for the server.
  */
-export function replay(turns) {
+export function playTurns(turns, onEvent = () => {}) {
   const game = new DoubleShutter();
-  const events = [];
-  const add = (kind, p, roll = null, tiles = null) => events.push({
-    p, kind, turn: game.turnCount, roll, tiles, board: game.board.map((r) => [...r]), dice: [...game.dice],
-  });
-  add("start", winChanceBefore(game));
   for (const [a, b, codes] of turns) {
     if (![a, b].every((d) => Number.isInteger(d) && d >= 1 && d <= 6)) throw new Error("Invalid dice.");
     game.rolls.push([a, b]);
     game.roll();
-    add("roll", winChanceAfterRoll(game), game.currentRoll);
+    onEvent(game, "roll", null);
     if (!codes.length) continue;
     const visible = game.visibleBoard();
     const tiles = codes.map((code) => {
+      if (!Number.isInteger(code)) throw new Error("Invalid tile.");
       const row = Math.floor(code / COLUMNS), index = code % COLUMNS;
       return { row, index, value: visible[row]?.[index] };
     });
     game.shut(tiles);
-    add("shut", winChanceBefore(game), null, tiles);
+    onEvent(game, "shut", tiles);
   }
+  return game;
+}
+
+/**
+ * Plays saved turns again. Returns the game and its events: the start, each roll and each move, with
+ * the win chance and board after it. Throws if the dice or moves break the rules.
+ */
+export function replay(turns) {
+  const events = [];
+  const add = (game, kind, tiles = null) => events.push({
+    p: kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game),
+    kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles,
+    board: game.board.map((r) => [...r]), dice: [...game.dice],
+  });
+  add(new DoubleShutter(), "start");
+  const game = playTurns(turns, add);
   return { game, events };
 }
 

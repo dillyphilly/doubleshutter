@@ -230,6 +230,23 @@ dialog button { min-height: 44px; }
 .cal-key { display: flex; align-items: center; gap: 6px; margin-top: 10px !important; font-size: 0.75rem; color: #a9b2c6; }
 .cal-key .day { width: 14px; height: 14px; border-radius: 4px; }
 .cal-key .day.shut { margin-left: 10px; }
+#account { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--bg); font-size: 0.85rem; }
+#account p { margin: 0; }
+#account a { color: #a9b2c6; }
+#account-user { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+#account-status { color: #a9b2c6; }
+#account-problem { color: #ef8a82; }
+#account-problem:empty { display: none; }
+/* Google's own colours for its button. */
+#account-signin {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #fff; color: #1f1f1f; font-size: 1rem; font-weight: 500;
+}
+#account-signin svg { width: 20px; height: 20px; }
+#account-actions, #account-confirm { display: flex; flex-wrap: wrap; gap: 8px; }
+#account-question { flex-basis: 100%; }
+#account-delete { background: transparent; color: #ef8a82; }
+#account-yes { background: #b3392f; }
 #stats .fine { font-size: 0.75rem; color: #a9b2c6; }
 
 /* ---- Win chance sparkline ---- */

@@ -1,9 +1,10 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=7";
-import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=1";
-import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=1";
-import { createStatsView, fmtPoints } from "./statsview.js?v=1";
+import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
+import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
+import { createStatsView, fmtPoints } from "./statsview.js?v=2";
+import { createSync } from "./sync.js?v=1";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -42,6 +43,7 @@ function saveProgress() {
   if (game.isOver) {
     savedOk = saveGame(savedGame());
     clearCurrent();
+    sync.changed();
   } else {
     // All the dice, including any that a revert has gone back past.
     savedOk = saveCurrent({ ...savedGame(), rolls: game.rolls });
@@ -50,7 +52,10 @@ function saveProgress() {
 
 // The player is leaving this game for a new one. Unfinished, it still counts as a game played.
 function startRecording() {
-  if (recording && !game.isOver && history.length > 1) savedOk = saveGame(savedGame());
+  if (recording && !game.isOver && history.length > 1) {
+    savedOk = saveGame(savedGame());
+    sync.changed();
+  }
   clearCurrent();
   recording = newRecording();
 }
@@ -1302,7 +1307,7 @@ function playRarestWin() {
 onLongPress($("title"), playRarestWin);
 
 // Holding the ? forgets the settings and lesson progress saved on this device and starts over, as on a
-// first visit. The player's games are kept. Only the game's own keys: other pages on the same site share
+// first visit. The player's games and account are kept. Only the game's own keys: other pages on the same site share
 // this storage.
 let didReset = false; // the hold that reset must not also open the rules
 function resetDevice() {
@@ -1334,7 +1339,8 @@ function endReplay() {
   swapGame(own);
 }
 
-const statsView = createStatsView({ watch: startReplay });
+const sync = createSync(() => statsView.refresh());
+const statsView = createStatsView({ watch: startReplay, sync });
 $("stats-btn").addEventListener("click", () => statsView.open(savedOk));
 
 // ---- Tutorial ---------------------------------------------------------------
@@ -1423,5 +1429,17 @@ showTraining();
 render();
 drawWinProb();
 resumeGame();
+
+// Sync on arrival, when the connection returns, and on coming back to the page, where another device
+// may have played since.
+sync.sync();
+window.addEventListener("online", () => sync.sync());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync.changed(); });
+// Back from Google: show how it went.
+const signedIn = new URLSearchParams(location.search).get("signin");
+if (signedIn) {
+  window.history.replaceState(null, "", location.pathname);
+  statsView.open(savedOk, signedIn === "failed" ? "Signing in didn’t work. Please try again." : "");
+}
 // First visit: start the guided game. Anyone who has already seen the rules isn't interrupted.
 if (!seen("ds-seen-rules")) tutorial.start("basics", () => markSeen("ds-seen-rules"));

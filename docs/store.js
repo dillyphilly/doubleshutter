@@ -4,8 +4,10 @@
 const GAMES = "ds-games"; // finished and abandoned games, oldest first
 const CURRENT = "ds-current"; // the game being played, so closing the page doesn't lose it
 
-/** Keys that hold the player's history rather than settings. */
-export const HISTORY_KEYS = [GAMES, CURRENT];
+const ACCOUNT = "ds-account"; // who is signed in: { id, email, after }, `after` being how far we've synced
+
+/** Keys that hold the player's history and account rather than settings. */
+export const HISTORY_KEYS = [GAMES, CURRENT, ACCOUNT];
 
 function read(key) {
   let raw = null;
@@ -44,6 +46,36 @@ export const loadCurrent = () => read(CURRENT);
 export const saveCurrent = (game) => write(CURRENT, game);
 export function clearCurrent() {
   try { localStorage.removeItem(CURRENT); } catch { /* storage unavailable */ }
+}
+
+// ---- Account ---------------------------------------------------------------
+// A game that is in the player's account carries `synced`, that account's id.
+
+export const loadAccount = () => read(ACCOUNT);
+export const saveAccount = (account) => write(ACCOUNT, account);
+
+/** Marks these games as sent, unless one has changed since it was read. */
+export function markSynced(sent, account) {
+  const ended = new Map(sent.map((g) => [g.id, g.ended]));
+  return write(GAMES, loadGames().map((g) => (ended.get(g.id) === g.ended ? { ...g, synced: account } : g)));
+}
+
+/** Adds games from the account. */
+export function mergeGames(incoming, account) {
+  if (!incoming.length) return true;
+  const games = new Map(loadGames().map((g) => [g.id, g]));
+  for (const game of incoming) {
+    const own = games.get(game.id);
+    if (!own || own.synced) games.set(game.id, { ...game, synced: account }); // unsent changes here win
+  }
+  return write(GAMES, [...games.values()].sort((a, b) => a.ended - b.ended));
+}
+
+/** Signs this device out. Without `keepGames`, the games that are safe in the account are removed. */
+export function forgetAccount({ keepGames }) {
+  const games = loadGames();
+  write(GAMES, keepGames ? games.map(({ synced, ...game }) => game) : games.filter((g) => !g.synced));
+  try { localStorage.removeItem(ACCOUNT); } catch { /* storage unavailable */ }
 }
 
 /** A unique game id. crypto.randomUUID is missing when testing on a phone over plain http. */

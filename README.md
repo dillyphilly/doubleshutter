@@ -14,8 +14,9 @@
 - **Win card** with a celebration GIF and a share button.
 - **Stats** from the chart button: play and shut streaks on a calendar, perfect games and wins,
   distance from optimal play, and your best comeback, which you can watch again.
-- **No accounts, backend or database.** Your games, settings and lesson progress are saved in
-  your browser. A game in progress is still there when you come back.
+- **No account needed.** Your games, settings and lesson progress are saved in your browser. A game
+  in progress is still there when you come back.
+- **Optional Google sign-in** keeps your games and stats safe and in step across your devices.
 
 To keep it on your phone, open the site and use **Add to Home Screen**. It needs an internet
 connection to load.
@@ -54,7 +55,8 @@ and the dice stay the same.
 
 ## Development
 
-The app is plain HTML, CSS and JavaScript in `docs/`, with no dependencies and no build step.
+The app is plain HTML, CSS and JavaScript in `docs/`, with no dependencies and no build step. Accounts
+and syncing are a small Cloudflare Worker in `src/`, also without dependencies, with a D1 database.
 
 ### Run locally
 
@@ -67,6 +69,28 @@ python3 -m http.server 8000 --directory docs
 
 Then open http://localhost:8000. Opening `index.html` directly from disk doesn't work, because
 browsers block JavaScript modules loaded that way.
+
+This is enough for everything except accounts; sign-in is hidden when the API isn't there.
+
+### Run with accounts
+
+You need Node.js. Create a file named `.dev.vars` (Git ignores it) with the Google credentials from
+[Accounts](#accounts):
+
+```
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+```
+
+Create the local database, then start the game at http://localhost:8787:
+
+```bash
+npx wrangler d1 migrations apply DB --local
+```
+
+```bash
+npx wrangler dev
+```
 
 ### Test on a phone
 
@@ -87,8 +111,9 @@ a port number, for example `python3 serve.py 9000`.
   has loaded.
 - To see the app as a first-time visitor, hold the **?** button for three seconds. This erases
   the settings and lesson progress on that device, but keeps the games.
-- Run `node --test` to test the saved game format and stats. Check everything else by playing in a
-  browser.
+- Run `node --test` (Node.js 24 or later) to test the saved game format, the stats and the API. Check
+  everything else by playing in a browser.
+- To change the database, add a numbered file to `migrations/`; don't edit one that has been applied.
 
 ## Deployment
 
@@ -106,6 +131,38 @@ under **Workers & Pages** so that each push to `main` deploys, with these build 
 | Deploy command | `npx wrangler deploy` |
 | Root directory | `/` |
 
+### Accounts
+
+One-time setup, done **before** the first deploy that includes `src/`:
+
+1. Create the database, then add the `database_id` it prints to `d1_databases` in `wrangler.jsonc`:
+
+   ```bash
+   npx wrangler d1 create doubleshutter
+   ```
+
+2. Create its tables. Run this again before deploying any new migration:
+
+   ```bash
+   npx wrangler d1 migrations apply DB --remote
+   ```
+
+3. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a project, fill
+   in the consent screen (audience: External; privacy policy: `https://doubleshutter.io/privacy.html`),
+   and create an OAuth client of type **Web application** with these authorized redirect URIs:
+   - `https://doubleshutter.io/api/auth/google/callback`
+   - `http://localhost:8787/api/auth/google/callback`
+4. Publish the consent screen, or only listed test users can sign in.
+5. After deploying, save the client's ID and secret. Until both are set, the game offers no sign-in:
+
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   ```
+
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+
 ### GitHub Pages
 
 The old address, https://dillyphilly.github.io/doubleshutter/, is still served from the `docs/` folder
@@ -122,12 +179,16 @@ Pages turned on.
 | `docs/game.js` | Rules, dice, move search and win chances, with no UI code |
 | `docs/stats.js` | Saved game format, replaying and stats, with no UI code |
 | `docs/store.js` | Saving games in the browser |
-| `docs/statsview.js` | Stats screen and calendar |
+| `docs/statsview.js` | Stats screen, calendar and account controls |
+| `docs/sync.js` | Signing in and syncing games |
+| `docs/privacy.html` | Privacy policy |
+| `src/` | The API: Google sign-in and stored games |
+| `migrations/` | Database tables |
 | `docs/tutorial.js` | Guided lessons |
 | `docs/celebrate.js` | Win card, confetti and sharing |
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
 | `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
-| `test/` | Tests for the stats |
+| `test/` | Tests for the stats and the API |
 | `serve.py` | Local test server for phones |
 | `wrangler.jsonc` | Cloudflare deployment settings |
 
