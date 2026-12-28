@@ -4,7 +4,7 @@
 [Double Shutter](https://blueorangegames.com/games/doubleshutter), a two-row take on
 [Shut the Box](https://en.wikipedia.org/wiki/Shut_the_box).
 
-**Play it:** https://dillyphilly.github.io/doubleshutter/
+**Play it:** https://doubleshutter.io
 
 ## Features
 
