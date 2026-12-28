@@ -44,10 +44,10 @@ and the dice stay the same.
 ### Stats
 
 - **Distance from optimal** is the win chance your moves gave up compared with the best move each
-  time, in percentage points. The game's total shows under the board as you play; the stats screen
-  shows the average per move.
+  time, in percentage points. The stats screen shows the average per move.
 - A **perfect game** is a finished game where every move was optimal, and a **perfect win** also shuts
-  the box. Equally good moves all count as optimal.
+  the box. Equally good moves all count as optimal. A star sits beside the turn number while a game
+  is still perfect, and at the end of a perfect one it flies into the stats button.
 - The **best comeback** is the win with the lowest win chance along the way.
 - A day counts toward the **play streak** once you finish a game, and toward the **shut streak** if you
   win one.
@@ -186,6 +186,7 @@ Pages turned on.
 | `migrations/` | Database tables |
 | `docs/tutorial.js` | Guided lessons |
 | `docs/celebrate.js` | Win card, confetti and sharing |
+| `docs/star.js` | The perfect-game star and its animation |
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
 | `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
 | `test/` | Tests for the stats and the API |

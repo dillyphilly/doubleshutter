@@ -3,8 +3,9 @@ import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=7";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
-import { createStatsView, fmtPoints } from "./statsview.js?v=2";
+import { createStatsView } from "./statsview.js?v=2";
 import { createSync } from "./sync.js?v=1";
+import { cancelStar, flyStar, starMark } from "./star.js?v=1";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -233,7 +234,27 @@ function onTile(row, index) {
     drawWinProb(); // show the picks so far above Now
   }
   render();
-  if (game.won && !tutorial.active) celebrateWin(); // the lesson cheers for itself
+  if (game.isOver) finishGame();
+}
+
+// A game played perfectly to the end sends its star to the stats button, ahead of any win card.
+// Training games aren't counted in the stats, so their star stays put.
+async function finishGame() {
+  if (tutorial.active) return; // the lesson cheers for itself
+  const ended = game;
+  const star = $("status").querySelector(".star-mark");
+  if (star && !training && !replaying && !reducedMotion.matches) {
+    const landed = await flyStar({
+      from: star, board: $("board"), home: $("stats-btn"),
+      delay: ended.won ? 350 : 900, // a lost game holds long enough to read the last roll
+      onLiftoff: () => {
+        flownGame = ended;
+        star.remove();
+      },
+    });
+    if (!landed || game !== ended) return;
+  }
+  if (ended.won) celebrateWin();
 }
 
 function celebrateWin() {
@@ -252,9 +273,11 @@ function roll() {
   game.roll();
   record("roll");
   render();
+  if (game.isOver) finishGame();
 }
 
 function newGame() {
+  cancelStar();
   startRecording();
   const old = captureOldGame();
   clearDrop();
@@ -384,7 +407,6 @@ function render() {
 function paintBoard() {
   $("train").setAttribute("aria-disabled", trainingLocked());
   $("new").disabled = !trainingLocked() || !!replaying; // nothing has been rolled, so this game is already new
-  paintDistance();
   const ev = historyMode ? history[viewIndex] : null;
   const board = ev ? ev.board : game.board;
   const visible = DoubleShutter.visibleFrom(board);
@@ -451,6 +473,7 @@ function paintBoard() {
       : ev.kind === "shut" ? `You shut ${sumText(ev.tiles)}` : "";
     status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
     status.classList.add("history", "chip");
+    paintStar();
     $("hint").classList.add("history");
     const target = replaying ? null : revertIndex();
     const label = replaying ? "Back to your game" : target === null ? "Back to current"
@@ -480,6 +503,7 @@ function paintBoard() {
     ? game.won ? "🥇 You shut the box!!" : "Game over"
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`;
   status.classList.toggle("chip", !game.won || !!replaying); // the win message stays a plain line
+  paintStar();
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
@@ -497,22 +521,17 @@ function paintBoard() {
   if (rollKey) shownRoll = rollKey;
 }
 
-// How far the moves so far are from the best ones, in points of win chance. It only looks back, so it
-// gives nothing away about the next move.
-function paintDistance() {
+// A quiet star by the turn number while no move has been weaker than the best one, in place of a
+// running score. It only looks back, so it gives nothing away about the next move. A game that ends
+// that way is named under the board.
+let flownGame = null; // the finished game whose star has left for the stats button
+function paintStar() {
   const events = historyMode ? history.slice(0, viewIndex + 1) : history;
-  const line = $("distance");
   const own = !tutorial.active && (recording || replaying);
-  if (!own || !events.some((e) => e.kind === "shut")) {
-    line.textContent = "";
-    return;
-  }
-  const distance = distanceOf(events);
+  const perfect = own && events.some((e) => e.kind === "shut") && distanceOf(events) === 0;
   const over = game.isOver && events.length === history.length;
-  line.classList.toggle("perfect", distance === 0);
-  line.textContent = distance > 0 ? `${fmtPoints(distance)} pts from optimal`
-    : !over ? "Perfect so far"
-    : `Perfect ${game.won ? "win" : "game"}! Every move was optimal.`;
+  if (perfect && !(over && flownGame === game)) $("status").append(starMark());
+  $("perfect").textContent = perfect && over ? `Perfect ${game.won ? "win" : "game"}!` : "";
 }
 
 let shownRoll = null;
@@ -1184,7 +1203,7 @@ function showTraining() {
 let trainShown = training ? 1 : 0;
 let trainMoved = 0; // how much lower the board sits with training off
 let trainFrame = null;
-const TRAIN_GROUP = ["status-row", "board", "slot", "hint", "distance"];
+const TRAIN_GROUP = ["status-row", "board", "slot", "hint", "perfect"];
 
 // One frame, drawn on the training-on layout.
 function paintTraining(progress) {
@@ -1348,6 +1367,7 @@ $("stats-btn").addEventListener("click", () => statsView.open(savedOk));
 let ownGame = null;
 
 function swapGame(next) {
+  cancelStar();
   finishRevert();
   clearDrop();
   cancelAnimationFrame(trainFrame);

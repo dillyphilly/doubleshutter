@@ -118,8 +118,18 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 /* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; display: flex; gap: 8px; }
 #hint { height: 1.4em; margin: var(--gap) 0 0; }
-#distance { height: 1.4em; margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-#distance.perfect { color: var(--accent); }
+#perfect { height: 1.4em; margin: 2px 0 0; color: var(--accent); font-size: 0.85rem; }
+
+/* ---- The perfect-game star (star.js) ---- */
+.star-mark svg { width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; fill: var(--accent); }
+.star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+.star-body { position: absolute; left: 0; top: 0; width: 120px; height: 120px; visibility: hidden; }
+.star-body svg { position: relative; width: 100%; height: 100%; overflow: visible; fill: var(--accent); }
+.star-ring { position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: 50%; opacity: 0; }
+.star-body i {
+  position: absolute; left: calc(50% - 3px); top: calc(50% - 11px); width: 6px; height: 22px;
+  border-radius: 3px; background: var(--accent); opacity: 0;
+}
 
 button {
   font: inherit; border: 0; border-radius: 8px; padding: 10px 16px;
