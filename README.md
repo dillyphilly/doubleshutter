@@ -1,60 +1,116 @@
 # <img src="docs/icons/icon.svg" alt="" width="40" align="top"> Double Shutter
 
-"Shut the Super Box!" — a desktop (Qt) solitaire version of the dice game
+"Shut the Super Box!" A solitaire dice game for phone and computer browsers, based on
 [Double Shutter](https://blueorangegames.com/games/doubleshutter), a two-row take on
 [Shut the Box](https://en.wikipedia.org/wiki/Shut_the_box).
 
-## Play in GitHub Pages
+**Play it:** https://dillyphilly.github.io/doubleshutter/
 
-The web app is live!\
-https://dillyphilly.github.io/doubleshutter/
+## Features
 
-## Play in your local browser
+- **Guided tutorial** played on the real board. Replay it any time from the **?** button.
+- **Training mode** with your win chance under best play, a chart of how it changed, feedback
+  on weaker moves, and undo and redo. It has its own lesson.
+- **Win card** with a celebration GIF and a share button.
+- **No accounts, backend or database.** Your training setting and lesson progress are saved
+  in your browser.
 
-The web version lives in `docs/` (plain HTML/CSS/JS, no build step). To try it locally:
-
-```bash
-python3 -m http.server 8000 --directory docs
-```
-
-Then open http://localhost:8000. To share it, publish the `docs/` folder on any static host
-(GitHub Pages: Settings → Pages → deploy from branch `main`, folder `/docs`; Netlify or
-Vercel: set the publish directory to `docs`).
-
-## Play the Desktop version (Qt)
-
-Requires Python 3.12+.
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -e .
-```
-
-## Run
-
-```bash
-.venv/bin/python run.py
-```
+To keep it on your phone, open the site and use **Add to Home Screen**. It needs an internet
+connection to load.
 
 ## How to play
 
 - The board has two rows of tiles numbered 1–9. Only the bottom row is visible at first.
 - Press **Roll**. You roll two dice, or one die when the visible tiles add up to 6 or less.
-- Click tiles that add up to your roll. The move is made as soon as your selection matches
+- Tap tiles that add up to your roll. The move is made as soon as your selection matches
   the roll. Tiles that can't be part of a valid combination are greyed out.
 - Shutting a bottom tile reveals the top tile in the same column.
 - The game ends when you shut every tile (you win) or when no combination matches your roll.
 
+These are simplified solitaire rules. They leave out the official game's multiplayer modes
+and its doubled Super Box bonus. See the
+[official rules](https://blueorangegames.eu/wp-content/uploads/2017/05/DOUBLESHUTTER_rules_ML.pdf).
+
+### Training mode
+
+Turn it on with the graduation cap button before your first roll; it stays locked until the
+next game. Use the arrows (or the left and right arrow keys) to step through your turns, hold
+an arrow to move quickly, or swipe the chart. **Revert** takes you back to an earlier point,
+and the dice stay the same.
+
+## Development
+
+The app is plain HTML, CSS and JavaScript in `docs/`, with no dependencies and no build step.
+
+### Run locally
+
+You need a modern browser and Python 3, used only as a local file server. From the project
+folder:
+
+```bash
+python3 -m http.server 8000 --directory docs
+```
+
+Then open http://localhost:8000. Opening `index.html` directly from disk doesn't work, because
+browsers block JavaScript modules loaded that way.
+
+### Test on a phone
+
+```bash
+python3 serve.py
+```
+
+This turns off caching and prints the address to open on a phone on the same Wi-Fi. It accepts
+a port number, for example `python3 serve.py 9000`.
+
+### Making changes
+
+- **Bump the version of any file you change.** Scripts and the stylesheet are loaded with a
+  `?v=` number so browsers fetch the new copy. Raise the number where the file is referenced
+  (in `index.html` or at the top of `app.js`). If you change a file that `app.js` imports,
+  raise the number on `app.js` in `index.html` too.
+- The number shown next to the title is the `app.js` version, so you can check what a device
+  has loaded.
+- To see the app as a first-time visitor, hold the **?** button for three seconds. This erases
+  everything the game has saved on that device.
+- There are no automated tests; check changes by playing in a browser.
+
+## Deployment
+
+Everything in `docs/` is published as is, so keep private files out of it.
+
+### Cloudflare Workers
+
+`wrangler.jsonc` publishes `docs/` to a Worker named `doubleshutter` on the custom domain
+`doubleshutter.io`. The domain must be in the same Cloudflare account. Connect this repository
+under **Workers & Pages** so that each push to `main` deploys, with these build settings:
+
+| Setting | Value |
+| --- | --- |
+| Build command | empty |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
+
+### GitHub Pages
+
+The address above is served from the `docs/` folder on `main` (**Settings → Pages**).
+
 ## Project layout
 
-| File | Purpose |
+| Path | Purpose |
 | --- | --- |
-| `run.py` | Qt GUI (PySide6) and entry point |
-| `game.py` | Game engine: rules, dice and move search, with no UI code |
-| `docs/` | Web version: `index.html`, `style.css`, `app.js` (UI), `game.js` (engine port of `game.py`), `tutorial.js` (guided lessons) |
+| `docs/index.html` | Page markup, including the rules and win dialogs |
+| `docs/style.css` | Styles |
+| `docs/app.js` | Board, dice, training mode and chart |
+| `docs/game.js` | Rules, dice, move search and win chances, with no UI code |
+| `docs/tutorial.js` | Guided lessons |
+| `docs/celebrate.js` | Win card, confetti and sharing |
+| `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
+| `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
+| `serve.py` | Local test server for phones |
+| `wrangler.jsonc` | Cloudflare deployment settings |
 
-## Note
+## Credits
 
-The rules here are a simplified solitaire variant. They don't include the official game's
-multiplayer modes or its doubled Super Box bonus. See the
-[official rules](https://blueorangegames.eu/wp-content/uploads/2017/05/DOUBLESHUTTER_rules_ML.pdf).
+Double Shutter is a game designed by Thierry Denoual and published by Blue Orange Games.
+This is an unofficial project, not affiliated with or endorsed by them.

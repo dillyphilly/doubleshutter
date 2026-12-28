@@ -1,4 +1,3 @@
 .venv
-*.egg-info
 *cache*
 .wrangler

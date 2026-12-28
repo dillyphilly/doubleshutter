@@ -1,4 +1,4 @@
-// Double Shutter game engine - pure logic, no DOM. Port of game.py.
+// Double Shutter game engine - pure logic, no DOM.
 
 const BOARD_SIZE = 9;
 const SINGLE_DIE_THRESHOLD = 6;
