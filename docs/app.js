@@ -1,11 +1,11 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=7";
+import { createTutorial } from "./tutorial.js?v=8";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
 import { createStatsView } from "./statsview.js?v=2";
 import { createSync } from "./sync.js?v=1";
-import { cancelStar, flyStar, starMark } from "./star.js?v=1";
+import { cancelStar, createStarMark, flyStar } from "./star.js?v=5";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -238,18 +238,17 @@ function onTile(row, index) {
 }
 
 // A game played perfectly to the end sends its star to the stats button, ahead of any win card.
-// Training games aren't counted in the stats, so their star stays put.
 async function finishGame() {
   if (tutorial.active) return; // the lesson cheers for itself
   const ended = game;
-  const star = $("status").querySelector(".star-mark");
-  if (star && !training && !replaying && !reducedMotion.matches) {
+  if (starGame === ended && distanceOf(history) === 0) {
     const landed = await flyStar({
-      from: star, board: $("board"), home: $("stats-btn"),
+      from: mark.element, board: $("board"), home: $("stats-btn"),
       delay: ended.won ? 350 : 900, // a lost game holds long enough to read the last roll
       onLiftoff: () => {
         flownGame = ended;
-        star.remove();
+        starGame = null;
+        mark.depart();
       },
     });
     if (!landed || game !== ended) return;
@@ -404,6 +403,33 @@ function render() {
   tutorial.check();
 }
 
+// The chip's words sit in their own element. For the bigger changes (reaching turn 10, and a game ending
+// or the next one starting) the chip eases to the new words' width; the words themselves just change.
+// The star beside them rides their edge, so wider words never run into it.
+const statusLabel = document.createElement("span");
+statusLabel.className = "status-label";
+let widthAnimations = [];
+
+function setStatus(text) {
+  $("status").replaceChildren(statusLabel);
+  const was = statusLabel.textContent;
+  if (was === text) return;
+  const turn = (words) => words.startsWith("Turn ");
+  const ended = (words) => words === "Game over" || words.includes("You shut the box");
+  const big = (was === "Turn 9" && text === "Turn 10") || (turn(was) && ended(text)) || (ended(was) && turn(text));
+  const from = statusLabel.offsetWidth; // part way there, if it is still easing
+  widthAnimations.forEach((a) => a.cancel());
+  statusLabel.textContent = text;
+  const to = statusLabel.offsetWidth;
+  if (!big || !from || !to || from === to || reducedMotion.matches) return; // no width: a hidden board
+  const timing = { duration: TWEEN_MS, easing: EASE };
+  widthAnimations = [
+    statusLabel.animate([{ width: `${from}px` }, { width: `${to}px` }], timing),
+    // The words are centred, so they overhang the box by half of what it still has to grow.
+    mark.element.animate([{ transform: `translateX(${(to - from) / 2}px)` }, { transform: "none" }], timing),
+  ];
+}
+
 function paintBoard() {
   $("train").setAttribute("aria-disabled", trainingLocked());
   $("new").disabled = !trainingLocked() || !!replaying; // nothing has been rolled, so this game is already new
@@ -471,7 +497,7 @@ function paintBoard() {
     // Viewing a past event: muted board, a hint describing what happened, and a way back.
     $("hint").textContent = ev.kind === "roll" ? `You rolled ${ev.roll}`
       : ev.kind === "shut" ? `You shut ${sumText(ev.tiles)}` : "";
-    status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
+    setStatus(ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`);
     status.classList.add("history", "chip");
     paintStar();
     $("hint").classList.add("history");
@@ -499,9 +525,9 @@ function paintBoard() {
     $("hint").textContent = "";
   }
 
-  status.textContent = replaying ? "Your best comeback" : game.isOver
+  setStatus(replaying ? "Your best comeback" : game.isOver
     ? game.won ? "🥇 You shut the box!!" : "Game over"
-    : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`;
+    : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`);
   status.classList.toggle("chip", !game.won || !!replaying); // the win message stays a plain line
   paintStar();
 
@@ -522,16 +548,30 @@ function paintBoard() {
 }
 
 // A quiet star by the turn number while no move has been weaker than the best one, in place of a
-// running score. It only looks back, so it gives nothing away about the next move. A game that ends
-// that way is named under the board.
+// running score. It only looks back, so it gives nothing away about the next move. Training mode,
+// with its own feedback, has none.
+const mark = createStarMark();
+let starGame = null; // the game whose star is in the chip
 let flownGame = null; // the finished game whose star has left for the stats button
 function paintStar() {
-  const events = historyMode ? history.slice(0, viewIndex + 1) : history;
-  const own = !tutorial.active && (recording || replaying);
-  const perfect = own && events.some((e) => e.kind === "shut") && distanceOf(events) === 0;
-  const over = game.isOver && events.length === history.length;
-  if (perfect && !(over && flownGame === game)) $("status").append(starMark());
-  $("perfect").textContent = perfect && over ? `Perfect ${game.won ? "win" : "game"}!` : "";
+  const own = !tutorial.active && !ownGame && recording && !replaying; // ownGame: a lesson's board
+  const perfect = own && !training && distanceOf(history) === 0;
+  const over = perfect && game.isOver;
+  $("perfect").textContent = over ? "Perfect game!" : ""; // for screen readers; the flight shows it
+  if (perfect && !(over && flownGame === game)) {
+    const arriving = starGame !== game;
+    const again = arriving && starGame !== null; // the last game's star is still there, as after a restart
+    starGame = game;
+    mark.show($("status"), arriving, again);
+  } else if (own && !perfect) {
+    if (starGame === game) mark.lose($("status")); // a weaker move or training mode: it bows out, once
+    else mark.keep($("status"));
+    starGame = null;
+  } else {
+    starGame = null;
+    if (own && flownGame === game) mark.keep($("status")); // the room it left is still closing
+    else mark.hide();
+  }
 }
 
 let shownRoll = null;
@@ -605,6 +645,7 @@ let panX = 0;           // how far the graph is dragged back toward the start, i
 
 // After each event the newest node travels to its value while the y-axis rescales with it.
 const TWEEN_MS = 260;          // matches the sideways glide
+const EASE = "cubic-bezier(0.333, 0, 0.667, 1)"; // the same curve as the training switch
 let tween = null;              // { t0, lo, hi, p }: where the current animation started
 let tweenFrame = null;
 let shown = null;              // { lo, hi, p } as last drawn
@@ -1203,7 +1244,7 @@ function showTraining() {
 let trainShown = training ? 1 : 0;
 let trainMoved = 0; // how much lower the board sits with training off
 let trainFrame = null;
-const TRAIN_GROUP = ["status-row", "board", "slot", "hint", "perfect"];
+const TRAIN_GROUP = ["status-row", "board", "slot", "hint"];
 
 // One frame, drawn on the training-on layout.
 function paintTraining(progress) {
@@ -1264,6 +1305,7 @@ function toggleTraining() {
   if (trainingLocked()) return;
   training = !training;
   saveTraining();
+  render(); // the star is only there outside training mode
   cancelIntro();
   animateTraining();
   if (training && !seen("ds-training-lesson")) {
@@ -1388,18 +1430,17 @@ const tutorial = createTutorial({
     game = new DoubleShutter();
     swapGame({ game, history: [startEntry()], training: withTraining });
   },
-  // Put the player's game back. If they weren't in the middle of one, `fresh` starts a new game with
-  // training on or off.
-  end(fresh) {
-    const { game: own, history: played } = ownGame;
-    if (fresh && (own.isOver || played.length === 1)) {
-      recording = newRecording();
-      clearCurrent();
-      game = new DoubleShutter();
-      swapGame({ game, history: [startEntry()], training: fresh.training });
-      saveTraining();
-    } else swapGame(ownGame);
+  // A lesson leads to a new game, finished or not, with training on for the training lesson and off for
+  // the other.
+  end(withTraining) {
+    // Leaving a game partway counts it as a loss, as the New game button does.
+    ({ game, history, training } = ownGame);
+    startRecording();
+    game = new DoubleShutter();
+    swapGame({ game, history: [startEntry()], training: withTraining });
+    saveTraining();
     ownGame = null;
+    render(); // the star arrives with the new game
   },
   // Fix the dice for the next roll.
   deal(dice) { game.rolls[game.turnCount] = dice; },

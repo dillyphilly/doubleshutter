@@ -26,6 +26,13 @@ header {
   padding: calc(env(safe-area-inset-top) + 12px) 8px 0;
   max-width: 760px; width: 100%; margin: 0 auto;
 }
+/* A lesson's card is taller than the header. Outside lessons the header keeps the same room below it, so
+   the board sits at one height. A short screen gives the room up rather than scroll: the sum is the page's
+   fixed heights, then the two rows of tiles and the big button. */
+body:not(.tutoring) header {
+  margin-bottom: clamp(0px, calc(100dvh - env(safe-area-inset-top) - 385px
+    - 2 * clamp(72px, 14vw, 96px) - clamp(64px, 15vw, 90px)), 104px);
+}
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
 /* The title stays centered; the version chip hangs off its right edge. */
 .title { grid-column: 2; position: relative; justify-self: center; }
@@ -62,11 +69,14 @@ main {
   padding-bottom: 24px;
 }
 #status-row { position: relative; margin-bottom: var(--status-gap); }
-#status { height: 1.6rem; margin: 0; font-size: 0.9rem; line-height: 1.6rem; }
-#status.chip {
-  width: fit-content; margin-inline: auto; padding: 0 12px; border-radius: 999px; background: #2a3040;
-  font-weight: 600; white-space: nowrap;
+#status {
+  display: flex; align-items: center; justify-content: center; width: fit-content; height: 1.6rem;
+  margin: 0 auto; border-radius: 999px; font-size: 0.9rem; line-height: 1.6rem; white-space: nowrap;
+  transition: padding 0.26s, background-color 0.26s;
 }
+#status.chip { padding: 0 12px; background: #2a3040; font-weight: 600; }
+/* Stays centred and whole while it eases between two widths, even one narrower than its words. */
+.status-label { display: flex; justify-content: center; min-width: 0; }
 
 /* New game and training mode flank the turn chip, each centered under its end of the header. */
 #new, #train { position: absolute; top: 50%; transform: translateY(-50%); }
@@ -117,14 +127,26 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 
 /* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; display: flex; gap: 8px; }
-#hint { height: 1.4em; margin: var(--gap) 0 0; }
-#perfect { height: 1.4em; margin: 2px 0 0; color: var(--accent); font-size: 0.85rem; }
-
+/* The room under the hint sets where the board and the training chart sit on the page. */
+#hint { height: 1.4em; margin: var(--gap) 0 21px; }
 /* ---- The perfect-game star (star.js) ---- */
-.star-mark svg { width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; fill: var(--accent); }
+.star-mark { display: inline-block; width: 14px; margin-left: 6px; vertical-align: -2px; }
+.star-mark svg { display: block; width: 14px; height: 14px; overflow: visible; fill: var(--accent); }
 .star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
 .star-body { position: absolute; left: 0; top: 0; width: 120px; height: 120px; visibility: hidden; }
 .star-body svg { position: relative; width: 100%; height: 100%; overflow: visible; fill: var(--accent); }
+.star-caption {
+  position: absolute; left: 0; top: 0; margin: 0; opacity: 0; white-space: nowrap;
+  color: var(--accent); font-weight: bold; font-size: 1.15rem; text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+/* A soft round blur behind the star and its caption, fading out to nothing at the edge. */
+.star-halo {
+  position: absolute; left: 0; top: 0; width: 260px; height: 260px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgb(18 21 29 / 0.85), rgb(18 21 29 / 0.6) 55%, transparent);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+}
 .star-ring { position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: 50%; opacity: 0; }
 .star-body i {
   position: absolute; left: calc(50% - 3px); top: calc(50% - 11px); width: 6px; height: 22px;

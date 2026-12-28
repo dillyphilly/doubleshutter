@@ -183,22 +183,21 @@ export function createTutorial(game) {
     done?.();
   }
 
-  // `finished` is true when the last step's button closed it, rather than Exit tutorial. A lesson fades out,
-  // the board is swapped while nothing shows, and the game fades back in.
-  function close(finished = false) {
+  // A lesson fades out, the board is swapped while nothing shows, and a new game fades in.
+  function close() {
     if (closing) return;
     mark([]);
     showGesture(null);
     if (!lesson) return dismiss(); // only the offer was showing
     closing = true;
-    const fresh = finished ? { training: lesson === LESSONS.training } : null;
+    const training = lesson === LESSONS.training;
     const main = document.querySelector("main");
     const out = fade([card, main], 1, 0, FADE_OUT_MS);
     setTimeout(() => {
       lesson = null;
       closing = false;
       dismiss();
-      game.end(fresh);
+      game.end(training);
       out.forEach((a) => a.cancel());
       fade([document.querySelector("header"), main], 0, 1, FADE_IN_MS).forEach((a) => a.finished.then(() => a.cancel()));
     }, FADE_OUT_MS);
@@ -224,10 +223,10 @@ export function createTutorial(game) {
 
   next.addEventListener("click", () => {
     if (offering) start("training");
-    else if (index === lesson.length - 1) close(true);
+    else if (index === lesson.length - 1) close();
     else advance();
   });
-  skip.addEventListener("click", () => close());
+  skip.addEventListener("click", close);
 
   // While a lesson runs, only the card and the marked targets respond.
   function block(e) {
