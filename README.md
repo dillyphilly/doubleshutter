@@ -93,7 +93,9 @@ under **Workers & Pages** so that each push to `main` deploys, with these build 
 
 ### GitHub Pages
 
-The address above is served from the `docs/` folder on `main` (**Settings → Pages**).
+The old address, https://dillyphilly.github.io/doubleshutter/, is still served from the `docs/` folder
+on `main` (**Settings → Pages**). A script in `index.html` redirects it to `doubleshutter.io`, so keep
+Pages turned on.
 
 ## Project layout
 
