@@ -1,0 +1,134 @@
+// Saved games and the stats worked out from them - pure logic, no DOM or storage.
+//
+// A saved game holds only what happened; everything else is worked out by playing it again:
+//   { v: 1, id, started, ended, day, training, turns: [[die, die, [tile, ...]], ...] }
+// `day` is the player's local date (YYYY-MM-DD) when the game ended. A tile is row * 9 + column.
+// Both dice are kept even when one was used. A turn has no tiles if the game ended on its roll.
+
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=7";
+
+const COLUMNS = 9;
+const EPSILON = 1e-12; // rounding noise, far below any real difference between moves
+
+/** The turns to save, from the events of a game (see `replay`) and the dice it rolled. */
+export function turnsOf(events, rolls) {
+  const turns = [];
+  for (const e of events) {
+    if (e.kind === "roll") turns.push([...rolls[e.turn - 1], []]);
+    else if (e.kind === "shut") turns.at(-1)[2] = e.tiles.map((t) => t.row * COLUMNS + t.index);
+  }
+  return turns;
+}
+
+/**
+ * Plays saved turns again. Returns the game and its events: the start, each roll and each move, with
+ * the win chance and board after it. Throws if the dice or moves break the rules.
+ */
+export function replay(turns) {
+  const game = new DoubleShutter();
+  const events = [];
+  const add = (kind, p, roll = null, tiles = null) => events.push({
+    p, kind, turn: game.turnCount, roll, tiles, board: game.board.map((r) => [...r]), dice: [...game.dice],
+  });
+  add("start", winChanceBefore(game));
+  for (const [a, b, codes] of turns) {
+    if (![a, b].every((d) => Number.isInteger(d) && d >= 1 && d <= 6)) throw new Error("Invalid dice.");
+    game.rolls.push([a, b]);
+    game.roll();
+    add("roll", winChanceAfterRoll(game), game.currentRoll);
+    if (!codes.length) continue;
+    const visible = game.visibleBoard();
+    const tiles = codes.map((code) => {
+      const row = Math.floor(code / COLUMNS), index = code % COLUMNS;
+      return { row, index, value: visible[row]?.[index] };
+    });
+    game.shut(tiles);
+    add("shut", winChanceBefore(game), null, tiles);
+  }
+  return { game, events };
+}
+
+/** Win chance given up by the moves in `events`, compared with the best move each time (0 to 1). */
+export function distanceOf(events) {
+  let distance = 0;
+  for (let i = 1; i < events.length; i++) {
+    if (events[i].kind !== "shut") continue;
+    const lost = events[i - 1].p - events[i].p;
+    if (lost > EPSILON) distance += lost;
+  }
+  return distance;
+}
+
+/** What one saved game amounts to. A game left unfinished is neither won nor finished. */
+export function analyze(turns) {
+  const { game, events } = replay(turns);
+  let lowAt = 0;
+  events.forEach((e, i) => { if (e.p < events[lowAt].p) lowAt = i; });
+  const distance = distanceOf(events);
+  return {
+    won: game.won, finished: game.isOver, distance,
+    moves: events.filter((e) => e.kind === "shut").length,
+    perfect: game.isOver && distance === 0,
+    low: events[lowAt].p, lowAt, // the least likely moment, and which event it was
+  };
+}
+
+// ---- Days ------------------------------------------------------------------
+const pad = (n) => String(n).padStart(2, "0");
+const DAY_MS = 86400000;
+const dayNumber = (day) => Date.parse(`${day}T00:00:00Z`) / DAY_MS; // UTC, so clock changes don't matter
+
+/** The local calendar date, as YYYY-MM-DD. */
+export const localDay = (date = new Date()) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/** Runs of consecutive days. The current one stays alive until a whole day has been missed. */
+export function streak(days, today) {
+  const sorted = [...new Set(days)].map(dayNumber).sort((a, b) => a - b);
+  let best = 0, run = 0;
+  sorted.forEach((n, i) => {
+    run = i && n === sorted[i - 1] + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  const alive = sorted.length > 0 && sorted.at(-1) >= dayNumber(today) - 1;
+  return { current: alive ? run : 0, best };
+}
+
+// ---- Totals ----------------------------------------------------------------
+const analyses = new Map(); // by game id: a counted game never changes once saved
+
+/** All the player's stats. Training games are left out: they show win chances and allow undo. */
+export function summarize(games, today = localDay()) {
+  const s = {
+    games: 0, wins: 0, moves: 0, distance: 0, perfectGames: 0, perfectWins: 0,
+    comeback: null, // { game, low, lowAt } for the win that came from the lowest chance
+    bestDay: null, // { day, wins }
+    days: new Map(), // day -> { played, wins }, counting finished games
+  };
+  for (const game of games) {
+    if (game.training) continue;
+    let a = analyses.get(game.id);
+    if (a === undefined) {
+      try { a = analyze(game.turns); } catch { a = null; } // damaged: skip this game, keep the rest
+      analyses.set(game.id, a);
+    }
+    if (!a) continue;
+    s.games += 1;
+    s.moves += a.moves;
+    s.distance += a.distance;
+    if (!a.finished) continue;
+    const day = s.days.get(game.day) ?? { played: 0, wins: 0 };
+    s.days.set(game.day, day);
+    day.played += 1;
+    if (a.perfect) s.perfectGames += 1;
+    if (!a.won) continue;
+    s.wins += 1;
+    day.wins += 1;
+    if (a.perfect) s.perfectWins += 1;
+    if (!s.comeback || a.low < s.comeback.low) s.comeback = { game, low: a.low, lowAt: a.lowAt };
+    if (!s.bestDay || day.wins > s.bestDay.wins) s.bestDay = { day: game.day, wins: day.wins };
+  }
+  s.playedStreak = streak(s.days.keys(), today);
+  s.shutStreak = streak([...s.days].filter(([, d]) => d.wins).map(([day]) => day), today);
+  return s;
+}

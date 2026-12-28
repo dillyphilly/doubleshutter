@@ -12,8 +12,10 @@
 - **Training mode** with your win chance under best play, a chart of how it changed, feedback
   on weaker moves, and undo and redo. It has its own lesson.
 - **Win card** with a celebration GIF and a share button.
-- **No accounts, backend or database.** Your training setting and lesson progress are saved
-  in your browser.
+- **Stats** from the chart button: play and shut streaks on a calendar, perfect games and wins,
+  distance from optimal play, and your best comeback, which you can watch again.
+- **No accounts, backend or database.** Your games, settings and lesson progress are saved in
+  your browser. A game in progress is still there when you come back.
 
 To keep it on your phone, open the site and use **Add to Home Screen**. It needs an internet
 connection to load.
@@ -37,6 +39,18 @@ Turn it on with the graduation cap button before your first roll; it stays locke
 next game. Use the arrows (or the left and right arrow keys) to step through your turns, hold
 an arrow to move quickly, or swipe the chart. **Revert** takes you back to an earlier point,
 and the dice stay the same.
+
+### Stats
+
+- **Distance from optimal** is the win chance your moves gave up compared with the best move each
+  time, in percentage points. The game's total shows under the board as you play; the stats screen
+  shows the average per move.
+- A **perfect game** is a finished game where every move was optimal, and a **perfect win** also shuts
+  the box. Equally good moves all count as optimal.
+- The **best comeback** is the win with the lowest win chance along the way.
+- A day counts toward the **play streak** once you finish a game, and toward the **shut streak** if you
+  win one.
+- Restarting a game partway counts it as a loss. Training games are saved but not counted.
 
 ## Development
 
@@ -67,13 +81,14 @@ a port number, for example `python3 serve.py 9000`.
 
 - **Bump the version of any file you change.** Scripts and the stylesheet are loaded with a
   `?v=` number so browsers fetch the new copy. Raise the number where the file is referenced
-  (in `index.html` or at the top of `app.js`). If you change a file that `app.js` imports,
-  raise the number on `app.js` in `index.html` too.
+  (in `index.html` or at the top of the scripts that import it). Then do the same for each script
+  you just edited, up to `app.js` in `index.html`. Use the same number everywhere a file is imported.
 - The number shown next to the title is the `app.js` version, so you can check what a device
   has loaded.
 - To see the app as a first-time visitor, hold the **?** button for three seconds. This erases
-  everything the game has saved on that device.
-- There are no automated tests; check changes by playing in a browser.
+  the settings and lesson progress on that device, but keeps the games.
+- Run `node --test` to test the saved game format and stats. Check everything else by playing in a
+  browser.
 
 ## Deployment
 
@@ -105,10 +120,14 @@ Pages turned on.
 | `docs/style.css` | Styles |
 | `docs/app.js` | Board, dice, training mode and chart |
 | `docs/game.js` | Rules, dice, move search and win chances, with no UI code |
+| `docs/stats.js` | Saved game format, replaying and stats, with no UI code |
+| `docs/store.js` | Saving games in the browser |
+| `docs/statsview.js` | Stats screen and calendar |
 | `docs/tutorial.js` | Guided lessons |
 | `docs/celebrate.js` | Win card, confetti and sharing |
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
 | `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
+| `test/` | Tests for the stats |
 | `serve.py` | Local test server for phones |
 | `wrangler.jsonc` | Cloudflare deployment settings |
 

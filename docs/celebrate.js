@@ -14,7 +14,7 @@ const art = document.getElementById("celebrate-art");
 const shareBtn = document.getElementById("celebrate-share");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-let win = null; // { turns, training, gifUrl, gifFile } for the card on screen
+let win = null; // { turns, training, perfect, gifUrl, gifFile } for the card on screen
 let frame = null;
 let cardTimer = null;
 
@@ -123,8 +123,8 @@ function showDance(current) {
 
 // ---- Sharing ---------------------------------------------------------------
 async function share() {
-  const { turns, training, gifUrl, gifFile } = win;
-  const message = `🎉 I shut the box in Double Shutter in ${turns} turns!${training ? " (training mode)" : ""}`;
+  const { turns, training, perfect, gifUrl, gifFile } = win;
+  const message = `🎉 I ${perfect ? "played a perfect game and " : ""}shut the box in Double Shutter in ${turns} turns!${training ? " (training mode)" : ""}`;
   const game = new URL(".", import.meta.url).href;
   const linked = [message, gifUrl, game].filter(Boolean).join("\n");
 
@@ -147,11 +147,13 @@ async function share() {
 }
 
 // ---- Opening and closing ---------------------------------------------------
-export function celebrate({ turns, training }) {
+export function celebrate({ turns, training, perfect }) {
   closeCelebration();
-  win = { turns, training, gifUrl: null, gifFile: null };
+  win = { turns, training, perfect, gifUrl: null, gifFile: null };
   shareBtn.textContent = "Share";
   document.getElementById("celebrate-training").hidden = !training;
+  document.getElementById("celebrate-title").textContent = perfect ? "Perfect win!" : "You shut the box!";
+  document.getElementById("celebrate-perfect").hidden = !perfect;
   showDance(win);
   card.classList.remove("on");
   dialog.showModal();

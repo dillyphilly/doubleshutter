@@ -1,6 +1,9 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
-import { celebrate, reopenCelebration } from "./celebrate.js?v=5";
+import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=7";
+import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=1";
+import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=1";
+import { createStatsView, fmtPoints } from "./statsview.js?v=1";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -19,6 +22,50 @@ let history = [startEntry()];
 let training = false;
 try { training = localStorage.getItem("ds-training") === "1"; } catch { /* storage unavailable */ }
 const trainingLocked = () => game.rolls.length > 0; // the rolls survive a restart, so the lock does too
+
+// ---- Saving ----------------------------------------------------------------
+// The player's game is saved after every event, so closing the page doesn't lose it, and joins their
+// history when it ends. Lessons, replays and the hidden rarest win are never saved.
+const newRecording = () => ({ id: newId(), started: Date.now() });
+let recording = newRecording(); // null while the board shows a game that isn't the player's
+let replaying = null; // { game, history, training } of the player's game while a saved one plays back
+let savedOk = true; // false once this browser refuses to store something
+
+function savedGame() {
+  return {
+    v: 1, ...recording, ended: Date.now(), day: localDay(), training, turns: turnsOf(history, game.rolls),
+  };
+}
+
+function saveProgress() {
+  if (ownGame || replaying || !recording) return;
+  if (game.isOver) {
+    savedOk = saveGame(savedGame());
+    clearCurrent();
+  } else {
+    // All the dice, including any that a revert has gone back past.
+    savedOk = saveCurrent({ ...savedGame(), rolls: game.rolls });
+  }
+}
+
+// The player is leaving this game for a new one. Unfinished, it still counts as a game played.
+function startRecording() {
+  if (recording && !game.isOver && history.length > 1) savedOk = saveGame(savedGame());
+  clearCurrent();
+  recording = newRecording();
+}
+
+// Pick up the game that was being played when the page closed.
+function resumeGame() {
+  const saved = loadCurrent();
+  if (!saved) return;
+  try {
+    const { game: resumed, events } = replay(saved.turns);
+    resumed.rolls = saved.rolls;
+    recording = { id: saved.id, started: saved.started };
+    swapGame({ game: resumed, history: events, training: saved.training });
+  } catch { clearCurrent(); }
+}
 
 // Time travel: while the graph is scrolled back, the board shows that event's position, read-only.
 let historyMode = false;
@@ -186,12 +233,13 @@ function onTile(row, index) {
 
 function celebrateWin() {
   celebratedGame = game;
-  celebrate({ turns: game.turnCount, training });
+  celebrate({ turns: game.turnCount, training, perfect: !training && distanceOf(history) === 0 });
   render(); // brings in the share button behind the card
 }
 
 function roll() {
   if (reverting) return;
+  if (replaying) return endReplay();
   if (historyMode) return revertIndex() === null ? returnToCurrent() : revert(revertIndex());
   if (game.isOver) return newGame();
   if (game.dice.length) return;
@@ -202,6 +250,7 @@ function roll() {
 }
 
 function newGame() {
+  startRecording();
   const old = captureOldGame();
   clearDrop();
   game = new DoubleShutter();
@@ -217,6 +266,7 @@ function newGame() {
 function record(kind, tiles = null) {
   const p = kind === "roll" ? winChanceAfterRoll(game) : winChanceBefore(game);
   history.push({ p, kind, turn: game.turnCount, roll: kind === "roll" ? game.currentRoll : null, tiles, ...snapshot() });
+  saveProgress();
   // A new event deselects any pinned point. The old points keep their place (offset by one step)
   // and one pan animation glides to the new latest value, whether or not the graph was scrolled
   // back. The line and the label lane are redrawn together on every frame, so they can't drift.
@@ -277,6 +327,7 @@ function applyRevert() {
 
   game.restore(history[index]);
   history = history.slice(0, index + 1);
+  saveProgress();
   selection = [];
   shownRoll = null; // the button may still hold a later turn's dice
   historyMode = false; viewIndex = null; viewKey = -1; viewOverride = null;
@@ -327,7 +378,8 @@ function render() {
 
 function paintBoard() {
   $("train").setAttribute("aria-disabled", trainingLocked());
-  $("new").disabled = !trainingLocked(); // nothing has been rolled, so this game is already new
+  $("new").disabled = !trainingLocked() || !!replaying; // nothing has been rolled, so this game is already new
+  paintDistance();
   const ev = historyMode ? history[viewIndex] : null;
   const board = ev ? ev.board : game.board;
   const visible = DoubleShutter.visibleFrom(board);
@@ -395,13 +447,13 @@ function paintBoard() {
     status.textContent = ev.kind === "start" ? "Viewing start" : `Viewing turn ${ev.turn}`;
     status.classList.add("history", "chip");
     $("hint").classList.add("history");
-    const target = revertIndex();
-    const label = target === null ? "Back to current"
+    const target = replaying ? null : revertIndex();
+    const label = replaying ? "Back to your game" : target === null ? "Back to current"
       : target === 0 ? "Restart game" : `Revert to turn ${history[target].turn}`;
     rollBtn.querySelector(".label").textContent = label;
     rollBtn.dataset.state = "history";
     rollBtn.disabled = false;
-    rollBtn.setAttribute("aria-label", target === null ? "Back to current position" : label);
+    rollBtn.setAttribute("aria-label", target === null && !replaying ? "Back to current position" : label);
     return;
   }
   status.classList.remove("history");
@@ -419,14 +471,14 @@ function paintBoard() {
     $("hint").textContent = "";
   }
 
-  status.textContent = game.isOver
+  status.textContent = replaying ? "Your best comeback" : game.isOver
     ? game.won ? "🥇 You shut the box!!" : "Game over"
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`;
-  status.classList.toggle("chip", !game.won); // the win message stays a plain line
+  status.classList.toggle("chip", !game.won || !!replaying); // the win message stays a plain line
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
-  const label = game.isOver
+  const label = replaying ? "Back to your game" : game.isOver
     ? "Play again"
     : `Roll ${game.diceToRoll} ${game.diceToRoll > 1 ? "dice" : "die"}`;
   rollBtn.querySelector(".label").textContent = label;
@@ -438,6 +490,24 @@ function paintBoard() {
   const rollKey = game.awaitingMove ? `${game.turnCount}:${game.dice.join(",")}` : null;
   if (rollKey && rollKey !== shownRoll) showDice(game.dice);
   if (rollKey) shownRoll = rollKey;
+}
+
+// How far the moves so far are from the best ones, in points of win chance. It only looks back, so it
+// gives nothing away about the next move.
+function paintDistance() {
+  const events = historyMode ? history.slice(0, viewIndex + 1) : history;
+  const line = $("distance");
+  const own = !tutorial.active && (recording || replaying);
+  if (!own || !events.some((e) => e.kind === "shut")) {
+    line.textContent = "";
+    return;
+  }
+  const distance = distanceOf(events);
+  const over = game.isOver && events.length === history.length;
+  line.classList.toggle("perfect", distance === 0);
+  line.textContent = distance > 0 ? `${fmtPoints(distance)} pts from optimal`
+    : !over ? "Perfect so far"
+    : `Perfect ${game.won ? "win" : "game"}! Every move was optimal.`;
 }
 
 let shownRoll = null;
@@ -1109,7 +1179,7 @@ function showTraining() {
 let trainShown = training ? 1 : 0;
 let trainMoved = 0; // how much lower the board sits with training off
 let trainFrame = null;
-const TRAIN_GROUP = ["status-row", "board", "slot", "hint"];
+const TRAIN_GROUP = ["status-row", "board", "slot", "hint", "distance"];
 
 // One frame, drawn on the training-on layout.
 function paintTraining(progress) {
@@ -1205,6 +1275,9 @@ function onLongPress(el, action) {
 
 // Easter egg: holding the title plays out the rarest possible winning game.
 function playRarestWin() {
+  if (replaying) endReplay();
+  startRecording();
+  recording = null;
   clearDrop();
   game = new DoubleShutter();
   selection = [];
@@ -1228,13 +1301,15 @@ function playRarestWin() {
 
 onLongPress($("title"), playRarestWin);
 
-// Holding the ? forgets everything the game has saved on this device and starts over, as on a first
-// visit. Only the game's own keys: other pages on the same site share this storage.
+// Holding the ? forgets the settings and lesson progress saved on this device and starts over, as on a
+// first visit. The player's games are kept. Only the game's own keys: other pages on the same site share
+// this storage.
 let didReset = false; // the hold that reset must not also open the rules
 function resetDevice() {
   didReset = true;
   try {
-    Object.keys(localStorage).filter((key) => key.startsWith("ds-")).forEach((key) => localStorage.removeItem(key));
+    Object.keys(localStorage).filter((key) => key.startsWith("ds-") && !HISTORY_KEYS.some((k) => key.startsWith(k)))
+      .forEach((key) => localStorage.removeItem(key));
   } catch { /* storage unavailable: nothing was saved */ }
   location.reload();
 }
@@ -1243,6 +1318,24 @@ const rulesBtn = $("rules-btn");
 onLongPress(rulesBtn, resetDevice);
 rulesBtn.addEventListener("click", (e) => { if (!didReset || e.detail === 0) $("rules").showModal(); });
 rulesBtn.addEventListener("pointerdown", () => { didReset = false; });
+
+// ---- Stats ------------------------------------------------------------------
+// Plays back a saved game with the win chance graph, opening on event `at`. The player's own game waits.
+function startReplay(saved, at) {
+  if (!replaying) replaying = { game, history, training };
+  const { game: old, events } = replay(saved.turns);
+  swapGame({ game: old, history: events, training: true });
+  goToNode(at);
+}
+
+function endReplay() {
+  const own = replaying;
+  replaying = null;
+  swapGame(own);
+}
+
+const statsView = createStatsView({ watch: startReplay });
+$("stats-btn").addEventListener("click", () => statsView.open(savedOk));
 
 // ---- Tutorial ---------------------------------------------------------------
 // Lessons run on a practice game. The player's own game and training setting come back afterwards.
@@ -1264,13 +1357,18 @@ function swapGame(next) {
 
 const tutorial = createTutorial({
   begin(withTraining) {
+    if (replaying) endReplay();
     ownGame = { game, history, training };
     game = new DoubleShutter();
     swapGame({ game, history: [startEntry()], training: withTraining });
   },
-  // Put the player's game back, or, given `fresh`, start a new one with training on or off.
+  // Put the player's game back. If they weren't in the middle of one, `fresh` starts a new game with
+  // training on or off.
   end(fresh) {
-    if (fresh) {
+    const { game: own, history: played } = ownGame;
+    if (fresh && (own.isOver || played.length === 1)) {
+      recording = newRecording();
+      clearCurrent();
       game = new DoubleShutter();
       swapGame({ game, history: [startEntry()], training: fresh.training });
       saveTraining();
@@ -1324,5 +1422,6 @@ for (const [id, lesson] of [["replay-basics", "basics"], ["replay-training", "tr
 showTraining();
 render();
 drawWinProb();
+resumeGame();
 // First visit: start the guided game. Anyone who has already seen the rules isn't interrupted.
 if (!seen("ds-seen-rules")) tutorial.start("basics", () => markSeen("ds-seen-rules"));

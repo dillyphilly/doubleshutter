@@ -15,11 +15,12 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=75">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
   <header>
+    <button type="button" id="stats-btn" class="icon" aria-label="Your stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7"/><path d="M12 20V4"/><path d="M19 20v-11"/></svg></button>
     <div class="title">
       <h1 id="title">Double Shutter</h1>
       <span id="version" class="version" aria-label="Version"></span>
@@ -57,6 +58,7 @@
         <button type="button" id="wp-next" class="wp-step" aria-label="Next event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       </div>
       <p id="hint" aria-live="polite"></p>
+      <p id="distance"></p>
       <!-- Win chance with best play: big number, history sparkline, scrub to inspect. -->
       <section id="winprob" aria-label="Win chance">
         <div id="wp-chart"><svg id="wp-svg" role="img"></svg><div id="wp-labels" aria-hidden="true"></div></div>
@@ -82,11 +84,34 @@
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 
+  <dialog id="stats" aria-labelledby="stats-title">
+    <div class="card">
+      <div class="stats-bar">
+        <h2 id="stats-title">Your stats</h2>
+        <button type="button" id="stats-close" aria-label="Close">×</button>
+      </div>
+      <p id="stats-unsaved" hidden>This browser couldn’t save your latest game, so these may be out of date.</p>
+      <dl id="stats-streaks" class="stat-grid"></dl>
+      <section aria-label="Calendar">
+        <div class="cal-bar">
+          <button type="button" id="cal-prev" aria-label="Previous month">‹</button>
+          <h3 id="cal-title" aria-live="polite"></h3>
+          <button type="button" id="cal-next" aria-label="Next month">›</button>
+        </div>
+        <div id="cal-days"></div>
+        <p class="cal-key"><span class="day played"></span>Played <span class="day shut"></span>Shut the box</p>
+      </section>
+      <dl id="stats-numbers" class="stat-grid"></dl>
+      <p class="fine">Restarting a game partway counts it as a loss. A day counts once you finish a game. Training games aren’t counted. Stats are saved in this browser only.</p>
+    </div>
+  </dialog>
+
   <dialog id="celebrate" aria-labelledby="celebrate-title">
     <canvas aria-hidden="true"></canvas>
     <div class="card">
       <img src="icons/icon.svg" alt="" class="logo">
       <h2 id="celebrate-title">You shut the box!</h2>
+      <p id="celebrate-perfect" hidden>You shut the box, and every move was optimal.</p>
       <p id="celebrate-training" hidden>Won in training mode, with undo and win chances.</p>
       <div id="celebrate-art"></div>
       <button type="button" id="celebrate-share" class="primary">Share</button>
@@ -94,6 +119,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=99"></script>
+  <script type="module" src="app.js?v=100"></script>
 </body>
 </html>

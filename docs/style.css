@@ -118,6 +118,8 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 /* One fixed-height slot holds the Roll button, which also displays the roll result. */
 #slot { --slot-h: clamp(64px, 15vw, 90px); height: var(--slot-h); margin-top: 16px; display: flex; gap: 8px; }
 #hint { height: 1.4em; margin: var(--gap) 0 0; }
+#distance { height: 1.4em; margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+#distance.perfect { color: var(--accent); }
 
 button {
   font: inherit; border: 0; border-radius: 8px; padding: 10px 16px;
@@ -182,10 +184,53 @@ dialog button { min-height: 44px; }
 #celebrate .card.on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.25s, transform 0.25s ease-out; }
 #celebrate h2 { margin: 0; color: var(--accent); }
 #celebrate-training { margin: 0; color: var(--muted); font-size: 0.8rem; }
+#celebrate-perfect { margin: 0; font-size: 0.9rem; }
 #celebrate-art:empty { display: none; }
 #celebrate-art img, #celebrate-art canvas {
   display: block; width: 100%; height: auto; max-height: 42dvh; object-fit: contain; border-radius: 10px;
 }
+
+/* ---- Stats (statsview.js) ---- */
+#stats-btn { display: flex; align-items: center; justify-content: center; }
+#stats-btn svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+#stats { width: 100%; max-width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; }
+#stats[open] { display: flex; }
+#stats .card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 16px 18px; overflow-y: auto; overscroll-behavior: contain; }
+#stats .card > * { flex: none; }
+#stats :is(h2, h3, dl, dd, .fine, .cal-key, #stats-unsaved) { margin: 0; }
+/* The way out stays in reach while the rest scrolls. */
+.stats-bar {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  margin: 0 -16px; padding: 10px 8px 6px 16px; background: #262c3b;
+}
+#stats-close { width: 44px; padding: 0; background: transparent; color: #a9b2c6; font-size: 1.7rem; line-height: 1; }
+#stats-unsaved { color: #e0645c; font-size: 0.85rem; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { position: relative; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.stat dt { font-size: 0.8rem; color: #a9b2c6; }
+.stat .value { font-size: 1.4rem; font-weight: 700; line-height: 1.3; }
+.stat .note { font-size: 0.75rem; color: #a9b2c6; }
+.stat.gold .value { color: var(--accent); }
+#stats-numbers .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.stat .watch { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+.cal-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cal-bar h3 { font-size: 1rem; }
+.cal-bar button { width: 44px; padding: 0; background: transparent; font-size: 1.5rem; }
+.cal-bar button:disabled { opacity: 0.25; cursor: default; }
+#cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-head { color: #a9b2c6; font-size: 0.75rem; }
+.day {
+  position: relative; height: 36px; display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; color: #a9b2c6; font-size: 0.85rem; font-variant-numeric: tabular-nums;
+}
+.day.played { background: var(--tile-hover); color: #fff; }
+.day.shut { background: var(--accent); color: var(--bg); font-weight: 700; }
+.day.today { outline: 2px solid var(--fg); outline-offset: -2px; }
+.day .times { position: absolute; right: 3px; bottom: 1px; font-size: 0.6rem; line-height: 1.2; }
+.cal-key { display: flex; align-items: center; gap: 6px; margin-top: 10px !important; font-size: 0.75rem; color: #a9b2c6; }
+.cal-key .day { width: 14px; height: 14px; border-radius: 4px; }
+.cal-key .day.shut { margin-left: 10px; }
+#stats .fine { font-size: 0.75rem; color: #a9b2c6; }
 
 /* ---- Win chance sparkline ---- */
 /* Set from JS: --k is the width scale (1 on a portrait phone, up to 2 on wide screens); --g is --k
@@ -351,6 +396,7 @@ body.tutoring header { display: none; }
 /* Something to look at rather than tap. */
 [data-tut-look] { outline: 2px dashed var(--accent); outline-offset: 2px; }
 /* When the card's button is the way on, the game steps back. A big button that isn't the target does too. */
+body.tutoring #distance { visibility: hidden; }
 body.tutoring :is(#status-row, #board, #slot, #hint) { transition: opacity 0.2s; }
 body.tut-card-action :is(#status-row, #board, #slot, #hint) { opacity: 0.3; }
 body.tutoring:not(.tut-card-action) #roll:is([data-state="idle"], [data-state="history"]):not([data-tut]) { opacity: 0.35; }
