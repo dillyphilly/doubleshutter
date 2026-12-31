@@ -101,9 +101,9 @@ export async function createInvite(env, user) {
     env.DB.prepare("INSERT INTO invites (token_hash, user_id, expires) VALUES (?, ?, ?)")
       .bind(await sha256(token), user.id, expires),
     env.DB.prepare(
-      "DELETE FROM invites WHERE user_id = ?1 AND token_hash NOT IN " +
-      "(SELECT token_hash FROM invites WHERE user_id = ?1 ORDER BY expires DESC, rowid DESC LIMIT ?2)",
-    ).bind(user.id, INVITES_MAX),
+      "DELETE FROM invites WHERE user_id = ? AND token_hash NOT IN " +
+      "(SELECT token_hash FROM invites WHERE user_id = ? ORDER BY expires DESC, rowid DESC LIMIT ?)",
+    ).bind(user.id, user.id, INVITES_MAX),
   ]);
   return json({ token, expires });
 }

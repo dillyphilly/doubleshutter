@@ -121,7 +121,7 @@ async function signOut(request, env, url) {
 async function deleteAccount(request, env, url) {
   const { id } = await requireUser(request, env);
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1").bind(id),
+    env.DB.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(id, id),
     env.DB.prepare("DELETE FROM invites WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM games WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
