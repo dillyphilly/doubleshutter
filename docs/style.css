@@ -312,7 +312,7 @@ dialog button { min-height: 44px; }
    right, on the side of the perfect rate beside it. */
 .stat.both .value {
   align-self: center; padding: 0 2px; color: transparent;
-  background: linear-gradient(90deg, var(--box) 50%, var(--accent) 50%); /* split down the middle */
+  background: linear-gradient(90deg, var(--box) 25%, var(--accent) 75%); /* blending across the middle */
   -webkit-background-clip: text; background-clip: text;
 }
 .stat { position: relative; }
@@ -434,7 +434,7 @@ dialog button { min-height: 44px; }
 :is(#boards span, #ranking .score:not(.unranked))[data-board="perfectRate"] { color: var(--accent); }
 :is(#boards span, #ranking .score:not(.unranked)):is([data-board="comeback"], [data-board="played"]) { color: var(--fg); }
 :is(#boards span, #ranking .score:not(.unranked))[data-board="perfectWins"] {
-  color: transparent; background: linear-gradient(90deg, var(--box) 50%, var(--accent) 50%);
+  color: transparent; background: linear-gradient(90deg, var(--box) 30%, var(--accent) 70%);
   -webkit-background-clip: text; background-clip: text;
 }
 #ranking { display: flex; flex-direction: column; gap: 6px; padding: 0; list-style: none; }
@@ -446,6 +446,9 @@ dialog button { min-height: 44px; }
 #ranking .score.unranked { color: #a9b2c6; font-size: 0.85rem; font-weight: 400; }
 #friend-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 #friend-remove { color: #ef8a82 !important; }
+/* A friend's screen fills the card, so that removing them sits at its foot, out of the way. */
+#stats #stats-body:has(> #friend-detail:not([hidden])) { min-height: calc(100% - 60px); }
+#friend-detail { margin-top: auto; }
 
 /* ---- Win chance sparkline ---- */
 /* Set from JS: --k is the width scale (1 on a portrait phone, up to 2 on wide screens); --g is --k

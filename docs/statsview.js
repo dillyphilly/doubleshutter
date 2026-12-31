@@ -9,7 +9,6 @@ import { createStatsTour } from "./statstour.js?v=6";
 import { drawGraph } from "./statsgraph.js?v=4";
 
 const $ = (id) => document.getElementById(id);
-const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
 
 const dateOf = (day) => new Date(`${day}T12:00:00`);
 const fmtDay = (day, options) => dateOf(day).toLocaleDateString(undefined, options);
@@ -153,7 +152,7 @@ export function createStatsView({ watch, sync }) {
     $("stats-numbers").replaceChildren(
       tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "red", "distance"),
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "box", "wins"),
-      tile("Shut rate", games ? fmtChance(wins / games) : none, `Best play: ${fmtChance(BEST_WIN_RATE)}`, "box", "rate"),
+      tile("Shut rate", games ? fmtChance(wins / games) : none, `${wins} of ${plural(games, "game")}`, "box", "rate"),
       comebackTile,
       tile("Perfect wins", String(perfectWins), "And a shut box", "both", "perfectWins"),
       tile("Perfect rate", games ? fmtChance(perfectGames / games) : none, `${perfectGames} of ${plural(games, "game")}`, "gold", "perfectRate"),
