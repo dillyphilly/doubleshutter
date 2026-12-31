@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 export function createTutorial(game) {
   const roll = () => [$("roll")];
   const tiles = (...spots) => () => spots.map(([row, col]) => game.tile(row, col));
+  const graph = () => [$("winprob")];
   const rolled = () => game.state().pending;
   const moved = (turn) => () => !game.state().pending && game.state().turn === turn;
 
@@ -32,16 +33,24 @@ export function createTutorial(game) {
         button: "Start playing" },
     ],
     training: [
-      { text: "Training mode shows your chance of winning with best play.", look: () => [$("wp-num")] },
-      { text: "Tap Roll and watch the number.", targets: roll,
-        enter: () => game.deal([3, 4]), until: rolled },
-      { text: "Try a weaker move: shut the 3 and the 4.", targets: tiles([0, 2], [0, 3]), until: moved(1) },
-      { text: "Your win chance dropped, so there was a better move. Tap the undo arrow to look back.",
+      { text: "This is your win probability: the chance you’ll shut the box from here if you make the best move every time.",
+        look: () => [$("wp-num")] },
+      { text: "Making those best moves is optimal play. The graph above that number helps you learn it, move by move.",
+        look: graph },
+      { text: "Tap Roll.", targets: roll, enter: () => game.deal([3, 4]), until: rolled },
+      { text: "Each roll adds a hollow dot, labelled with its total. The line’s height is your win probability, and a roll can nudge it either way. That’s luck.",
+        look: graph },
+      { text: "Now try a weaker move: shut the 3 and the 4.", targets: tiles([0, 2], [0, 3]), until: moved(1) },
+      { text: "Each move adds a filled dot, labelled with the tiles you shut. The line dropped here: your move gave up chances that a better one would have kept.",
+        look: graph },
+      { text: "Go back and find that better move. Tap the undo arrow.",
         targets: () => [$("wp-prev")], until: () => game.state().viewing },
       { text: "You’re looking at the past. Tap Revert to take the move back. The dice stay the same.",
         targets: roll, until: () => !game.state().viewing && rolled() && game.state().events === 2 },
       { text: "This time, shut the 7.", targets: tiles([0, 6]), until: moved(1) },
-      { text: "Much better. That’s training mode. Turn it on or off with the cap before your first roll.",
+      { text: "The line stayed level, so that was the best move. Reverting after a drop to find it is how you learn optimal play.",
+        look: graph },
+      { text: "That’s training mode. Turn it on or off with the cap before your first roll.",
         button: "Start playing" },
     ],
   };
@@ -76,7 +85,8 @@ export function createTutorial(game) {
   }
 
   // The card floats by what the step is about: under the Roll button while there is room there, otherwise
-  // above the turn chip, where it hides nothing the lesson asks the player to watch. A step with nothing
+  // above the turn chip, where it hides nothing the lesson asks the player to watch. A step about the win
+  // chance sits right on top of the graph. A step with nothing
   // to point at sits over the board. The offer points at the training cap.
   let placing = null;
 
@@ -89,6 +99,10 @@ export function createTutorial(game) {
     if (!about) {
       const board = box("board");
       top = board.top + (board.height - height) / 2;
+    } else if (about.closest("#winprob")) {
+      // Right over the graph: these steps only ask to be read, and the board behind has stepped back.
+      top = box("winprob").top - height - 10;
+      side = "above";
     } else if (about === $("roll") && !game.state().training && box("slot").bottom + 14 + height < innerHeight - 8) {
       top = box("slot").bottom + 14;
       side = "below";
