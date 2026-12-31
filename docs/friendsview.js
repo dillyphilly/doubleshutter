@@ -3,10 +3,12 @@
 
 import { unpack } from "./stats.js?v=3";
 import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=1";
-import { api } from "./sync.js?v=2";
+import { api } from "./sync.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const INVITE = "ds-invite"; // the invite being answered, kept while signing in with Google
+// A phone shares through its own sheet, straight to a contact. A computer copies the invite to paste.
+const touch = window.matchMedia("(pointer: coarse)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const OFFLINE = "Couldn’t reach the server. Check your connection and try again.";
 
@@ -20,7 +22,8 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
   let failed = false; // the last load didn't work
   let board = BOARDS[0];
   let naming = false; // changing a name that is already set
-  let link = null; // the invite link made on this visit
+  let link = null; // an invite link to copy by hand, when nothing else worked
+  let copied = false; // the last press of Invite copied it
   let problem = "";
   let received = null; // the token of an invite to answer, in case storage is unavailable
   let invite = null; // that invite once looked up: { token, name, own, friends }
@@ -37,6 +40,14 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     return chip;
   });
   $("boards").append(...chips);
+  // Every note sits unseen under the one on show, so the space is that of the longest and the card holds still.
+  const noteText = (b, waiting) => b.note + (waiting && b.average ? ` Ranked from ${MIN_GAMES} games.` : "");
+  const notes = BOARDS.map(() => {
+    const span = document.createElement("span");
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  });
+  $("board-note").append(...notes);
   const rows = new Map(); // person id -> its <li>, kept so that it can move to its new place
 
   function rowFor(person) {
@@ -63,8 +74,9 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     const people = [you, ...(friends ?? [])];
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(BOARDS[i] === board)));
     const ranking = rank(people, board);
-    const waiting = board.average && ranking.some((r) => r.person.stats?.games < MIN_GAMES);
-    $("board-note").textContent = board.note + (waiting ? ` Ranked from ${MIN_GAMES} games.` : "");
+    const waiting = people.some((p) => p.stats?.games > 0 && p.stats.games < MIN_GAMES);
+    notes.forEach((span, i) => { span.textContent = noteText(BOARDS[i], waiting); });
+    $("board-note-text").textContent = noteText(board, waiting);
 
     const list = $("ranking");
     const before = new Map([...list.children].map((row) => [row, row.offsetTop]));
@@ -148,30 +160,31 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     show();
   }
 
-  async function makeLink() {
-    try {
-      const { token } = await api("invites", { method: "POST" });
-      link = `${location.origin}${location.pathname}#invite=${token}`;
-    } catch { problem = OFFLINE; }
+  // Nothing here waits before sharing or copying: both only work straight from the press.
+  function sendInvite() {
+    if (!navigator.onLine) { problem = OFFLINE; return show(); }
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace("=", "");
+    const url = `${location.origin}${location.pathname}#invite=${token}`;
+    const text = "Play Double Shutter with me";
+    // keepalive: the save finishes even if the player leaves for their messages at once.
+    api("invites", { method: "POST", body: { token }, keepalive: true }).catch(() => {
+      problem = "That invite didn’t save, so its link won’t work. Check your connection and invite again.";
+      link = null;
+      copied = false;
+      show();
+    });
+    link = null;
+    copied = false;
+    const byHand = () => { link = url; show(); $("invite-link").select(); };
+    const copy = () => {
+      if (!navigator.clipboard) return byHand(); // plain http, as in the demo on a phone
+      navigator.clipboard.writeText(`${text}\n${url}`).then(() => { copied = true; show(); }, byHand);
+    };
+    if (touch.matches && navigator.share) {
+      navigator.share({ text, url }).catch((e) => { if (e.name !== "AbortError") copy(); }); // closed sheet: fine
+    } else copy();
     show();
-    if (link) $("invite-link").select();
-  }
-
-  async function shareLink() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ text: "Play Double Shutter with me", url: link });
-        return;
-      } catch (e) {
-        if (e.name === "AbortError") return; // the player closed the share sheet
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(link);
-      $("invite-share").textContent = "Copied ✓";
-    } catch {
-      $("invite-link").select(); // ready to copy by hand
-    }
   }
 
   // ---- Showing ---------------------------------------------------------------
@@ -181,6 +194,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
       loadedFor = account?.id ?? null;
       friends = null;
       link = null;
+      copied = false;
       naming = false;
       rows.clear();
       $("ranking").replaceChildren();
@@ -204,10 +218,12 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     $("friends-none").hidden = !ready || !friends || !!friends.length;
     $("friends-tools").hidden = !ready;
     $("friends-you").textContent = account?.name ?? "";
-    $("invite-make").hidden = !!link;
-    $("invite-made").hidden = !link;
+    $("invite-make").textContent = copied ? "Invite copied ✓" : "Invite a friend";
+    $("invite-note").textContent = copied ? "Paste it into a message. The link works for 7 days."
+      : link ? "Copy this link and send it. It works for 7 days."
+        : "Anyone with your link can be your friend for 7 days.";
+    $("invite-link").hidden = !link;
     $("invite-link").value = link ?? "";
-    $("invite-share").textContent = navigator.share ? "Share" : "Copy";
     if (!$("leaderboard").hidden) showBoard();
   }
 
@@ -237,8 +253,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
   $("friends-guest").append(signIn);
   onPress("friend-accept", acceptInvite);
   onPress("friend-decline", () => { forgetInvite(); show(); });
-  onPress("invite-make", makeLink);
-  onPress("invite-share", shareLink);
+  onPress("invite-make", sendInvite);
   onPress("friend-rename", () => editName(true));
   onPress("friend-name-cancel", () => editName(false));
   onPress("friend-name", async () => {
@@ -256,7 +271,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     /** Something may have changed on the server. */
     load() { load(); if (storedInvite()) lookAtInvite(); },
     /** Forgets messages from an earlier visit to the screen. */
-    reset() { problem = ""; answer = ""; naming = false; },
+    reset() { problem = ""; answer = ""; naming = false; link = null; copied = false; },
     /** Takes the invite out of the page's address. Returns whether one is waiting for an answer. */
     receive() {
       const token = location.hash.match(/^#invite=([\w-]{43})$/)?.[1];
@@ -273,6 +288,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
       await api(`friends/${friend.id}`, { method: "DELETE" });
       friends = friends?.filter((f) => f.id !== friend.id) ?? null;
       link = null; // removing a friend cancels the links
+      copied = false;
       answer = "";
     },
     comeback: (friend) => api(`friends/${friend.id}/comeback`),

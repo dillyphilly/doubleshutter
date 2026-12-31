@@ -13,9 +13,9 @@ export class ApiError extends Error {
 }
 
 /** Calls the API, sending `body` as JSON. */
-export async function api(path, { method = "GET", body } = {}) {
+export async function api(path, { method = "GET", body, keepalive = false } = {}) {
   const response = await fetch(`/api/${path}`, {
-    method, credentials: "same-origin",
+    method, keepalive, credentials: "same-origin",
     ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   // A plain file server, as used in development, answers with a page or an error instead.

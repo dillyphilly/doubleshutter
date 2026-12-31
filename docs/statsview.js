@@ -4,7 +4,7 @@
 import { summarize, localDay } from "./stats.js?v=3";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
-import { createFriendsView } from "./friendsview.js?v=1";
+import { createFriendsView } from "./friendsview.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -112,8 +112,8 @@ export function createStatsView({ watch, sync }) {
     $("stats-numbers").replaceChildren(
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`),
       tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`),
-      tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", "purple"),
       tile("Perfect games", String(perfectGames), "Every move was optimal", "gold"),
+      tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", "purple"),
       tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Win chance points lost per move"),
       tile("Most in a day", bestDay ? String(bestDay.wins) : none,
         bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut"),

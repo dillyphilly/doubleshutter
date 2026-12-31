@@ -17,7 +17,7 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=85">
+  <link rel="stylesheet" href="style.css?v=86">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
@@ -114,15 +114,13 @@
         <section id="leaderboard" class="stack" aria-label="Leaderboard" hidden>
           <div id="boards" role="group" aria-label="Compare by"></div>
           <ol id="ranking"></ol>
-          <p id="board-note" class="fine" aria-live="polite"></p>
+          <p id="board-note" class="fine"><span id="board-note-text" aria-live="polite"></span></p>
         </section>
         <p id="friends-none" class="panel" hidden>No friends here yet. Send someone an invite link, and once they accept you can compare stats.</p>
         <section id="friends-tools" class="panel" aria-label="Invite friends" hidden>
           <button type="button" id="invite-make" class="primary">Invite a friend</button>
-          <div id="invite-made" hidden>
-            <label for="invite-link">Anyone with this link can become your friend for the next 7 days.</label>
-            <div class="buttons"><input id="invite-link" readonly><button type="button" id="invite-share" class="primary">Copy</button></div>
-          </div>
+          <p id="invite-note" class="fine" aria-live="polite"></p>
+          <input id="invite-link" readonly aria-label="Invite link" hidden>
           <p><span>Friends see you as <b id="friends-you"></b></span> <button type="button" id="friend-rename" class="quiet">Change name</button></p>
         </section>
       </div>
@@ -177,6 +175,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=114"></script>
+  <script type="module" src="app.js?v=115"></script>
 </body>
 </html>

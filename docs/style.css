@@ -310,10 +310,9 @@ dialog button { min-height: 44px; }
   background: #262c3b; color: var(--fg); font: inherit; font-size: 1rem; /* smaller, and iPhones zoom in */
   user-select: text; -webkit-user-select: text;
 }
-#invite-made { display: flex; flex-direction: column; gap: 10px; }
-#invite-made .buttons { flex-wrap: nowrap; }
-#invite-link { flex: 1; }
-#invite-share { min-width: 96px; }
+#board-note { display: grid; }
+#board-note span { grid-area: 1 / 1; }
+#board-note span[aria-hidden] { visibility: hidden; }
 #friends-signin {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   background: #fff; color: #1f1f1f; font-size: 1rem; font-weight: 500;

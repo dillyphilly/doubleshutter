@@ -5,6 +5,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
+import { randomBytes } from "node:crypto";
 import { extname, normalize } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.js";
@@ -113,7 +114,9 @@ for (const friend of [
   { who: "priya", name: "Priya", games: 88, skill: 0.8 }, { who: "sam", name: "Sam", games: 6, skill: 0.7 },
 ]) {
   const call = await addPerson(friend);
-  await call("POST", "invites/accept", { token: (await you("POST", "invites")).token });
+  const token = randomBytes(32).toString("base64url");
+  await you("POST", "invites", { token });
+  await call("POST", "invites/accept", { token });
 }
 
 // ---- Serving ---------------------------------------------------------------

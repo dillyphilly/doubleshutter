@@ -1,12 +1,12 @@
 // Friends: display names, invite links, and the stats friends can see. Every route needs a signed-in
 // user, except looking at an invite, which shows only who sent it.
 
-import { HttpError, json, randomToken, readJson, sha256 } from "./http.js";
+import { HttpError, json, readJson, sha256 } from "./http.js";
 import { isDay } from "./games.js";
 
 const DAY_MS = 86400000;
 const INVITE_DAYS = 7;
-const INVITES_MAX = 10; // working links per person; making another drops the oldest
+const INVITES_MAX = 20; // working links per person, one per press of Invite; more drop the oldest
 const FRIENDS_MAX = 100;
 const NAME_MAX = 20;
 const STATS_BYTES = 200_000; // decades of days played
@@ -91,10 +91,15 @@ export async function removeFriend(env, user, friendId) {
 }
 
 // ---- Invites ---------------------------------------------------------------
-export async function createInvite(env, user) {
+/**
+ * Saves an invite. The browser makes its token, so the link can go into the share sheet the moment Invite
+ * is pressed: iPhones only open it straight from a press, not after waiting for the server.
+ */
+export async function createInvite(request, env, user) {
   if (!user.name) throw new HttpError(409, "Choose a name first.");
+  const { token } = await readJson(request, 1000);
+  if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) throw new HttpError(400, "Not an invite.");
   const now = Date.now();
-  const token = randomToken();
   const expires = now + INVITE_DAYS * DAY_MS;
   await env.DB.batch([
     env.DB.prepare("DELETE FROM invites WHERE expires <= ?").bind(now),
@@ -105,7 +110,7 @@ export async function createInvite(env, user) {
       "(SELECT token_hash FROM invites WHERE user_id = ? ORDER BY expires DESC, rowid DESC LIMIT ?)",
     ).bind(user.id, user.id, INVITES_MAX),
   ]);
-  return json({ token, expires });
+  return json({ expires });
 }
 
 async function findInvite(request, env) {

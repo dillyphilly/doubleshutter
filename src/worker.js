@@ -46,7 +46,7 @@ async function route(request, env, url) {
     case "PUT /api/me": return setName(request, env, await requireUser(request, env));
     case "PUT /api/stats": return setStats(request, env, await requireUser(request, env));
     case "GET /api/friends": return listFriends(env, await requireUser(request, env));
-    case "POST /api/invites": return createInvite(env, await requireUser(request, env));
+    case "POST /api/invites": return createInvite(request, env, await requireUser(request, env));
     case "POST /api/invites/look": return lookAtInvite(request, env, await currentUser(request, env));
     case "POST /api/invites/accept": return acceptInvite(request, env, await requireUser(request, env));
   }

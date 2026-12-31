@@ -58,7 +58,8 @@ and the dice stay the same.
 ### Friends
 
 - Sign in, open the stats and choose **Friends**. You pick a name; friends never see your email.
-- An **invite link** works for 7 days, for anyone who has it, and they have to accept. Removing a friend
+- **Invite a friend** opens a ready-to-send message on a phone, and copies it on a computer. Its link works
+  for 7 days, for anyone who has it, and they have to accept. Removing a friend
   removes you from each other's lists and cancels your links.
 - The **leaderboard** ranks you and your friends by one stat at a time. Distance from optimal and shut rate
   need 10 games. Tap a friend for their stats and calendar, and to watch their best comeback.

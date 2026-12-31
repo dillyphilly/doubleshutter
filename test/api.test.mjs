@@ -166,7 +166,12 @@ test("signing out ends only that session; deleting the account removes everythin
 const put = (path, cookie, body) => call(path, { method: "PUT", cookie, body });
 const post = (path, cookie, body = {}) => call(path, { method: "POST", cookie, body });
 const friendsOf = async (cookie) => (await (await call("/api/friends", { cookie })).json()).friends;
-const invite = async (cookie) => (await (await post("/api/invites", cookie)).json()).token;
+let invites = 0;
+async function invite(cookie) {
+  const token = String(++invites).padStart(43, "t");
+  assert.equal((await post("/api/invites", cookie, { token })).status, 200);
+  return token;
+}
 
 async function person(name) {
   const { cookie } = await signIn({ sub: name, email: `${name}@example.com` });
@@ -210,12 +215,19 @@ test("looking at an invite", async () => {
   }
 });
 
-test("only the newest ten invites work", async () => {
+test("only the newest twenty invites work", async () => {
   const { cookie } = await person("Ana");
   const tokens = [];
-  for (let i = 0; i < 11; i++) tokens.push(await invite(cookie));
+  for (let i = 0; i < 21; i++) tokens.push(await invite(cookie));
   const status = async (token) => (await post("/api/invites/look", cookie, { token })).status;
-  assert.deepEqual([await status(tokens[0]), await status(tokens[1]), await status(tokens[10])], [404, 200, 200]);
+  assert.deepEqual([await status(tokens[0]), await status(tokens[1]), await status(tokens[20])], [404, 200, 200]);
+});
+
+test("an invite token has to be long and plain", async () => {
+  const { cookie } = await person("Ana");
+  for (const token of [undefined, "short", "a".repeat(44), `${"a".repeat(42)}!`, 5]) {
+    assert.equal((await post("/api/invites", cookie, { token })).status, 400, String(token));
+  }
 });
 
 test("removing a friend works both ways and cancels the remover's invites", async () => {
