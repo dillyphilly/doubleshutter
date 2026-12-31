@@ -2,7 +2,7 @@
 // inviting friends.
 
 import { unpack } from "./stats.js?v=4";
-import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=3";
+import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=4";
 import { api } from "./sync.js?v=4";
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +35,11 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
   const chips = BOARDS.map((b) => {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.textContent = b.label;
+    // In the colour of its number on the You side.
+    const label = document.createElement("span");
+    label.className = b.key;
+    label.textContent = b.label;
+    chip.append(label);
     chip.addEventListener("click", () => { board = b; showBoard(); });
     return chip;
   });

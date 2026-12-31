@@ -152,7 +152,7 @@ test("the leaderboard", () => {
   assert.deepEqual(order("distance"), [ // the lowest wins, and too few games has no place
     ["Ben", 1, "0.50"], ["Abe", 2, "1.00"], ["Ana", 2, "1.00"], ["Cal", null, "9 of 10 games"], ["Dee", null, "No games yet"],
   ]);
-  assert.deepEqual(order("rate").slice(0, 3), [["Abe", 1, "1 in 10"], ["Ana", 1, "1 in 10"], ["Ben", 3, "1 in 20"]]);
+  assert.deepEqual(order("rate").slice(0, 3), [["Abe", 1, "10.0%"], ["Ana", 1, "10.0%"], ["Ben", 3, "5.0%"]]);
   assert.deepEqual(order("wins")[0], ["Cal", 1, "9"]);
   assert.deepEqual(order("comeback").map((r) => r[2]), ["1.0%", "10.0%", "10.0%", "–", "No games yet"]);
   for (const board of BOARDS) assert.equal(rank(people, board).length, 5, board.key);

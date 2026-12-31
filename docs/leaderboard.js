@@ -8,7 +8,6 @@ export function fmtPoints(distance, digits = 1) {
   return distance > 0 && Number(text) === 0 ? `<${(10 ** -digits).toFixed(digits)}` : text;
 }
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-export const fmtRate = (wins, games) => (wins ? `1 in ${Math.round(games / wins)}` : "–");
 export const fmtChance = (p) => `${(p * 100).toFixed(1)}%`;
 
 // `score` is null when there is nothing to rank yet. Scores that are only noise apart are equal.
@@ -21,7 +20,7 @@ export const BOARDS = [
   count("wins", "Boxes shut", "Every box shut so far."),
   {
     key: "rate", label: "Shut rate", note: "How often a game ends with the box shut.",
-    average: true, score: (s) => s.wins / s.games, show: (s) => (s.wins ? fmtRate(s.wins, s.games) : `0 in ${s.games}`),
+    average: true, score: (s) => s.wins / s.games, show: (s) => fmtChance(s.wins / s.games),
   },
   {
     key: "comeback", label: "Best comeback", note: "The lowest win chance in a game that was won.", lowest: true,

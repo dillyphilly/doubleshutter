@@ -428,6 +428,14 @@ dialog button { min-height: 44px; }
 #boards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 #boards button { padding: 4px; background: var(--bg); color: #a9b2c6; font-size: 0.8rem; line-height: 1.2; transition: background-color 0.2s, color 0.2s; }
 #boards button[aria-pressed="true"] { background: var(--tile); color: #fff; }
+#boards :is(.wins, .rate, .shut, .day) { color: var(--box); }
+#boards .distance { color: #e0645c; }
+#boards .perfectRate { color: var(--accent); }
+#boards :is(.comeback, .played) { color: var(--fg); }
+#boards .perfectWins {
+  color: transparent; background: linear-gradient(to bottom right, var(--box) 50%, var(--accent) 50%);
+  -webkit-background-clip: text; background-clip: text;
+}
 #ranking { display: flex; flex-direction: column; gap: 6px; padding: 0; list-style: none; }
 #ranking button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; background: var(--bg); text-align: left; }
 #ranking .you button { box-shadow: inset 0 0 0 1px #55648a; }
@@ -617,7 +625,7 @@ header { transition: opacity 0.2s; }
 .tile.selected[data-tut] { animation: none; outline-offset: -3px; }
 @keyframes tut-pulse { 50% { outline-color: var(--accent); filter: brightness(1.4); } }
 /* Something to look at rather than tap. */
-[data-tut-look] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+[data-tut-look] { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 10px; }
 /* The turn chip is looked at from its own row, which stays lit for it. */
 body.tutoring.tut-card-action #status-row:has([data-tut-look]) { opacity: 1; }
 /* When the card's button is the way on, the game steps back. A big button that isn't the target does too. */

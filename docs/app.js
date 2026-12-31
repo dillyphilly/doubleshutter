@@ -4,10 +4,10 @@ import { createTutorial } from "./tutorial.js?v=15";
 import { startTour } from "./tour.js?v=4";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=14";
+import { createStatsView } from "./statsview.js?v=15";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=9";
+import { createTally } from "./tally.js?v=10";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
