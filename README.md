@@ -13,7 +13,7 @@
 - **Training mode** with your win chance under best play, a chart of how it changed, feedback
   on weaker moves, and undo and redo. It has its own lesson.
 - **Win card** with a celebration GIF and a share button.
-- **Stats** from the chart button: play and shut streaks on a calendar, perfect games and wins,
+- **Stats** from the chart button: the same nine numbers friends compare, with a calendar of the days you played,
   distance from optimal play, and your best comeback, which you can watch again.
 - **No account needed.** Your games, settings and lesson progress are saved in your browser. A game
   in progress is still there when you come back.

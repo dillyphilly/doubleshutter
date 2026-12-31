@@ -1,4 +1,4 @@
-// The stats screen: streaks, a calendar of the days played, and lifetime numbers, for the player or for
+// The stats screen: nine lifetime numbers and a calendar of the days played, for the player or for
 // one of their friends. The Friends side is in friendsview.js.
 
 import { summarize, localDay } from "./stats.js?v=3";
@@ -43,15 +43,6 @@ export function createStatsView({ watch, sync }) {
     return box;
   }
 
-  function showStreaks() {
-    const box = (label, { current, best }, gold) =>
-      tile(label, plural(current, "day"), `Best: ${best}`, gold ? "gold" : "");
-    $("stats-streaks").replaceChildren(
-      box("Play streak", stats.playedStreak, false),
-      box("Shut streak", stats.shutStreak, true),
-    );
-  }
-
   function showMonth() {
     const today = localDay();
     const year = month.getFullYear(), m = month.getMonth();
@@ -83,10 +74,10 @@ export function createStatsView({ watch, sync }) {
   }
 
   function showNumbers() {
-    const { games, wins, moves, distance, perfectGames, perfectWins, comeback, bestDay } = stats;
+    const { games, wins, moves, distance, perfectGames, perfectWins, comeback, bestDay, playedStreak, shutStreak } = stats;
     const none = "–";
     const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
-      comeback ? "Lowest win chance in a win" : friend ? "No wins yet" : "Win a game to set one");
+      comeback ? "Lowest chance won" : friend ? "No wins yet" : "Win a game to set one");
     if (comeback) {
       const button = el("button", "watch", "Watch");
       button.type = "button";
@@ -109,15 +100,20 @@ export function createStatsView({ watch, sync }) {
       cell.append(button);
       comebackTile.append(cell);
     }
+    const streak = (label, { current, best }, color) => tile(label, plural(current, "day"), `Best: ${best}`, color);
+    // The same nine, in the same order, as the leaderboard's. Gold is a perfect game, purple a perfect
+    // win, and green anything to do with shutting the box.
     $("stats-numbers").replaceChildren(
-      tile("Boxes shut", String(wins), `in ${plural(games, "game")}`),
-      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`),
-      tile("Perfect games", String(perfectGames), "Every move was optimal", "gold"),
-      tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", "purple"),
-      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Win chance points lost per move"),
-      tile("Most in a day", bestDay ? String(bestDay.wins) : none,
-        bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut"),
+      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move"),
+      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "green"),
+      tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "green"),
+      tile("Perfect games", String(perfectGames), "Every move optimal", "gold"),
+      tile("Perfect wins", String(perfectWins), "And a shut box", "purple"),
       comebackTile,
+      streak("Play streak", playedStreak),
+      streak("Shut streak", shutStreak, "green"),
+      tile("Most in a day", bestDay ? String(bestDay.wins) : none,
+        bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut", "green"),
     );
   }
 
@@ -194,7 +190,6 @@ export function createStatsView({ watch, sync }) {
     $("friend-empty").textContent = friend ? `${friend.name} hasn’t shared any games yet.` : "";
     $("stats-shown").hidden = !stats;
     if (stats) {
-      showStreaks();
       showMonth();
       showNumbers();
     }

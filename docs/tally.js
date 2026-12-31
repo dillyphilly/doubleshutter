@@ -4,7 +4,13 @@
 import { fmtPoints } from "./leaderboard.js?v=1";
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-const LEAVE = { duration: 260, easing: "cubic-bezier(0.333, 0, 0.667, 1)", fill: "forwards" }; // the star's
+// Flicked out of the way: up and to the right in a small arc, gone by the time it comes down.
+const FLICK = [
+  { opacity: 1, transform: "none", easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+  { opacity: 0.8, transform: "translate(17px, -13px) rotate(11deg)", offset: 0.5, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" },
+  { opacity: 0, transform: "translate(32px, -3px) rotate(22deg)" },
+];
+const FLICK_MS = 420;
 const COUNT_MS = 450;
 
 const textOf = (distance) => {
@@ -32,6 +38,11 @@ export function createTally() {
     shown = value;
     number.textContent = textOf(value);
   };
+  // Back to riding the chip's edge.
+  const attach = (chip) => {
+    element.removeAttribute("style");
+    chip.append(element);
+  };
   const hide = () => {
     stop();
     total = 0;
@@ -54,7 +65,7 @@ export function createTally() {
     // Puts the total beside the repainted chip; its place follows the chip's edge. `animate` is false
     // when a game is picked up as it was, such as after a reload.
     show(chip, distance, animate) {
-      chip.append(element);
+      attach(chip);
       if (distance === total) return;
       const was = total;
       const from = shown;
@@ -73,22 +84,22 @@ export function createTally() {
         { duration: COUNT_MS, easing: "ease-in-out" })];
       countUp(from);
     },
-    // A new game: the total tips and drops away, as the star does when it is lost.
+    // A new game: the total is flicked away. It leaves from where it stands, not following the chip as
+    // that narrows for the new game.
     clear(chip) {
-      if (!total) {
-        if (running.length) chip.append(element); // still leaving
-        return;
-      }
+      if (!total) return; // nothing to show, or already on its way
       stop();
       total = 0;
-      if (still.matches) return element.remove();
-      chip.append(element);
-      const fall = number.animate([
-        { opacity: 1, transform: "none" },
-        { opacity: 0, transform: "translateY(9px) scale(0.3) rotate(50deg)" },
-      ], LEAVE);
-      running = [fall];
-      fall.finished.then(() => { stop(); element.remove(); }, () => {});
+      if (still.matches || !element.isConnected && !chip.isConnected) return element.remove();
+      attach(chip);
+      const row = chip.parentElement;
+      const at = element.getBoundingClientRect();
+      const from = row.getBoundingClientRect();
+      Object.assign(element.style, { left: `${at.left - from.left}px`, top: `${at.top - from.top}px`, marginLeft: "0" });
+      row.append(element);
+      const flick = number.animate(FLICK, { duration: FLICK_MS, fill: "forwards" });
+      running = [flick];
+      flick.finished.then(() => { stop(); element.remove(); }, () => {});
     },
   };
 }
