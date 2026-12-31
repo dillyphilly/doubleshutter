@@ -1,13 +1,13 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=8";
+import { createTutorial } from "./tutorial.js?v=9";
 import { startTour } from "./tour.js?v=3";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=10";
+import { createStatsView } from "./statsview.js?v=11";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=7";
+import { createTally } from "./tally.js?v=8";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -1491,7 +1491,7 @@ const tutorial = createTutorial({
   },
   state: () => ({
     turn: game.turnCount, pending: game.awaitingMove, won: game.won,
-    viewing: historyMode, events: history.length, at: viewIndex ?? history.length,
+    viewing: historyMode, events: history.length, at: viewIndex ?? history.length, training,
     moving: !!(drag || panAnim), // the graph is being dragged or is still coasting
   }),
 });

@@ -8,7 +8,8 @@ export function fmtPoints(distance, digits = 1) {
   return distance > 0 && Number(text) === 0 ? `<${(10 ** -digits).toFixed(digits)}` : text;
 }
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-export const fmtRate = (wins, games) => (wins ? `1 in ${Math.round(games / wins)}` : "–");
+// "1 in 24". Under 1 in 10 a whole number is too coarse, so it gets a decimal.
+export const fmtRate = (wins, games) => (wins ? `1 in ${+(games / wins).toFixed(games / wins < 10 ? 1 : 0)}` : "–");
 export const fmtChance = (p) => `${(p * 100).toFixed(1)}%`;
 
 // `score` is null when there is nothing to rank yet. Scores that are only noise apart are equal.
@@ -23,7 +24,11 @@ export const BOARDS = [
     average: true, score: (s) => s.wins / s.games, show: (s) => (s.wins ? fmtRate(s.wins, s.games) : `0 in ${s.games}`),
   },
   count("wins", "Boxes shut", "Every box shut so far."),
-  count("perfectGames", "Perfect games", "Finished games where every move was optimal."),
+  {
+    key: "perfectRate", label: "Perfect rate", note: "How often a game is perfect: finished with every move optimal.",
+    average: true, score: (s) => s.perfectGames / s.games,
+    show: (s) => (s.perfectGames ? fmtRate(s.perfectGames, s.games) : `0 in ${s.games}`),
+  },
   count("perfectWins", "Perfect wins", "Perfect games that also shut the box."),
   {
     key: "comeback", label: "Best comeback", note: "The lowest win chance in a game that was won.", lowest: true,

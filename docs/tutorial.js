@@ -1,5 +1,5 @@
-// Guided lessons played on the real board with fixed dice. A card says what to do, the thing to tap
-// pulses, and everything else ignores taps until the lesson moves on.
+// Guided lessons played on the real board with fixed dice. A card beside each step says what to do, the
+// thing to tap pulses, and everything else ignores taps until the lesson moves on.
 
 const $ = (id) => document.getElementById(id);
 
@@ -88,6 +88,47 @@ export function createTutorial(game) {
     next.textContent = button ?? "";
     skip.textContent = dismiss;
     skip.hidden = !dismiss;
+    cancelAnimationFrame(placing);
+    keepPlaced();
+  }
+
+  // The card floats by what the step is about: under the Roll button while there is room there, otherwise
+  // above the turn chip, where it hides nothing the lesson asks the player to watch. A step with nothing
+  // to point at sits over the board. The offer points at the training cap.
+  let placing = null;
+
+  function place() {
+    const box = (id) => $(id).getBoundingClientRect();
+    const about = offering ? $("train") : marked[0];
+    const height = card.offsetHeight;
+    const roof = parseFloat(getComputedStyle(document.querySelector("header")).paddingTop) - 4; // clear of the notch
+    let top, side = "";
+    if (!about) {
+      const board = box("board");
+      top = board.top + (board.height - height) / 2;
+    } else if (about === $("roll") && !game.state().training && box("slot").bottom + 14 + height < innerHeight - 8) {
+      top = box("slot").bottom + 14;
+      side = "below";
+    } else {
+      top = box("status-row").top - height - 14;
+      // The arrow only where it leads straight there: past the chip's row it would point at a button.
+      if (about === $("train") || about.closest("#board")) side = "above";
+    }
+    top = `${Math.round(Math.max(roof, top))}px`;
+    if (card.style.top !== top) card.style.top = top;
+    card.dataset.side = side;
+    if (!side) return;
+    const target = about.getBoundingClientRect();
+    const at = target.left + target.width / 2 - card.getBoundingClientRect().left;
+    card.style.setProperty("--arrow", `${Math.round(Math.max(20, Math.min(card.offsetWidth - 20, at)))}px`);
+  }
+
+  // Followed frame by frame, as the board moves when training mode, the chart or the screen changes.
+  function keepPlaced() {
+    if (card.hidden) return;
+    place();
+    card.classList.add("placed"); // from here on it glides between places
+    placing = requestAnimationFrame(keepPlaced);
   }
 
   // An animated finger over the target, for gestures that a pulse (meaning "tap") can't show.
@@ -153,6 +194,7 @@ export function createTutorial(game) {
     mark([]);
     showGesture(null);
     step.enter?.();
+    mark(step.targets?.() ?? [], step.look?.() ?? []);
     showCard({
       count: `${index + 1} of ${lesson.length}`,
       text: step.text,
@@ -160,7 +202,6 @@ export function createTutorial(game) {
       dismiss: last ? "" : "Exit tutorial",
     });
     document.body.classList.toggle("tut-card-action", !step.until);
-    mark(step.targets?.() ?? [], step.look?.() ?? []);
     showGesture(step.gesture, marked[0]);
   }
 
@@ -177,6 +218,7 @@ export function createTutorial(game) {
   function dismiss() {
     offering = false;
     card.hidden = true;
+    card.classList.remove("placed");
     document.body.classList.remove("tutoring", "tut-card-action");
     const done = onClose;
     onClose = null;
@@ -199,7 +241,7 @@ export function createTutorial(game) {
       dismiss();
       game.end(training);
       out.forEach((a) => a.cancel());
-      fade([document.querySelector("header"), main], 0, 1, FADE_IN_MS).forEach((a) => a.finished.then(() => a.cancel()));
+      fade([main], 0, 1, FADE_IN_MS).forEach((a) => a.finished.then(() => a.cancel()));
     }, FADE_OUT_MS);
   }
 

@@ -3,10 +3,10 @@
 
 import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
-import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
-import { createFriendsView } from "./friendsview.js?v=3";
-import { createStatsTour } from "./statstour.js?v=3";
-import { drawGraph } from "./statsgraph.js?v=1";
+import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=2";
+import { createFriendsView } from "./friendsview.js?v=4";
+import { createStatsTour } from "./statstour.js?v=4";
+import { drawGraph } from "./statsgraph.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -148,10 +148,10 @@ export function createStatsView({ watch, sync }) {
     // The same nine, in the same order, as the leaderboard's. Gold is a perfect game, purple anything to
     // do with shutting the box, and a perfect win, being both, runs from one to the other.
     $("stats-numbers").replaceChildren(
-      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "", "distance"),
+      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "red", "distance"),
       tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "box", "rate"),
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "box", "wins"),
-      tile("Perfect games", String(perfectGames), "Every move optimal", "gold", "perfectGames"),
+      tile("Perfect rate", fmtRate(perfectGames, games), `${perfectGames} of ${plural(games, "game")}`, "gold", "perfectRate"),
       tile("Perfect wins", String(perfectWins), "And a shut box", "both", "perfectWins"),
       comebackTile,
       streak("Play streak", playedStreak, "", "played"),

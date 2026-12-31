@@ -2,7 +2,7 @@
 // inviting friends.
 
 import { unpack } from "./stats.js?v=4";
-import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=1";
+import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=2";
 import { api } from "./sync.js?v=4";
 
 const $ = (id) => document.getElementById(id);

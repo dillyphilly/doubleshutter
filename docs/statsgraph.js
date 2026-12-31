@@ -1,7 +1,7 @@
 // One of the player's stats over time, drawn in the place of the grid of numbers. A single series, so
 // the title names it and there is no legend; the value above the graph is the day under the pointer.
 
-import { fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
+import { fmtPoints, fmtRate, plural } from "./leaderboard.js?v=2";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const whole = (n) => String(Math.round(n));
@@ -14,7 +14,7 @@ const count = (title, color, key, note, unit, units) => ({
 });
 const STATS = {
   distance: {
-    title: "From optimal", color: "", line: "slope", note: "Your average so far, in points lost per move. Lower is better.",
+    title: "From optimal", color: "red", line: "slope", note: "Your average so far, in points lost per move. Lower is better.",
     value: (d) => (d.moves ? (d.distance / d.moves) * 100 : null), axis: (v) => v.toFixed(2),
     read: (d) => (d.moves ? fmtPoints(d.distance / d.moves, 2) : "–"),
   },
@@ -24,7 +24,11 @@ const STATS = {
     read: (d) => (d.wins ? fmtRate(d.wins, d.games) : `0 in ${d.games}`),
   },
   wins: count("Boxes shut", "box", "wins", "Your total so far.", "box", "boxes"),
-  perfectGames: count("Perfect games", "gold", "perfectGames", "Your total so far.", "game"),
+  perfectRate: {
+    title: "Perfect rate", color: "gold", line: "slope", note: "The share of all your games so far that were perfect.",
+    value: (d) => (d.games ? (d.perfectGames / d.games) * 100 : null), axis: (v) => `${+v.toFixed(1)}%`,
+    read: (d) => (d.perfectGames ? fmtRate(d.perfectGames, d.games) : `0 in ${d.games}`),
+  },
   perfectWins: count("Perfect wins", "both", "perfectWins", "Your total so far.", "win"),
   played: count("Play streak", "", "playedStreak", "The streak as it stood each day.", "day"),
   shut: count("Shut streak", "box", "shutStreak", "The streak as it stood each day.", "day"),
