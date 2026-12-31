@@ -166,7 +166,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const token = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace("=", "");
     const url = `${location.origin}${location.pathname}#invite=${token}`;
-    const text = "Play Double Shutter with me";
+    const text = "Play Double Shutter with me!";
     // keepalive: the save finishes even if the player leaves for their messages at once.
     api("invites", { method: "POST", body: { token }, keepalive: true }).catch(() => {
       problem = "That invite didn’t save, so its link won’t work. Check your connection and invite again.";
