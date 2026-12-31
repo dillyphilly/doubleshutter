@@ -1,10 +1,10 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
-import { startTour } from "./tour.js?v=1";
+import { startTour } from "./tour.js?v=2";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=3";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=7";
+import { createStatsView } from "./statsview.js?v=8";
 import { createSync } from "./sync.js?v=3";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 import { createTally } from "./tally.js?v=4";
@@ -1421,6 +1421,10 @@ function endReplay() {
 const sync = createSync(() => statsView.refresh());
 const statsView = createStatsView({ watch: startReplay, sync });
 $("stats-btn").addEventListener("click", () => statsView.open(savedOk));
+$("replay-stats").addEventListener("click", () => {
+  $("rules").close();
+  statsView.open(savedOk, "", { walk: true });
+});
 
 // ---- Tutorial ---------------------------------------------------------------
 // Lessons run on a practice game. The player's own game and training setting come back afterwards.

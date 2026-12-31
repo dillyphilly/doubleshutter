@@ -6,7 +6,7 @@ const STOPS = [
   { target: "train", title: "Training mode",
     text: "See your win chance and undo moves. Turn it on before your first roll." },
   { target: "stats-btn", title: "Your stats", text: "Your streaks, perfect games and best comeback." },
-  { target: "rules-btn", title: "Help", text: "The rules and both lessons, any time." },
+  { target: "rules-btn", title: "Help", text: "The rules and lessons, any time." },
 ];
 
 export function startTour() {

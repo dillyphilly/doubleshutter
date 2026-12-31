@@ -5,6 +5,7 @@ import { summarize, localDay } from "./stats.js?v=3";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
 import { createFriendsView } from "./friendsview.js?v=2";
+import { createStatsTour } from "./statstour.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -176,9 +177,7 @@ export function createStatsView({ watch, sync }) {
   }
 
   function show() {
-    const { account, available } = sync.state;
-    // A plain file server has no accounts, so no friends. An invite shows before the server has answered.
-    const social = !!account || available || friends.waiting;
+    const social = hasFriends();
     const list = social && side === "friends" && !friend;
     $("stats-title").textContent = friend ? friend.name : "Stats";
     $("stats-back").hidden = !friend;
@@ -188,7 +187,10 @@ export function createStatsView({ watch, sync }) {
     $("stats-body").hidden = list;
     $("stats-own").hidden = !!friend;
     $("friend-detail").hidden = !friend;
-    if (list) return friends.show();
+    if (list) {
+      friends.show();
+      return tour.refresh();
+    }
     stats = friend ? friend.stats : own;
     $("friend-empty").hidden = !!stats;
     $("friend-empty").textContent = friend ? `${friend.name} hasn’t shared any games yet.` : "";
@@ -198,7 +200,30 @@ export function createStatsView({ watch, sync }) {
       showNumbers();
     }
     if (!friend) showAccount();
+    tour.refresh();
   }
+
+  // A plain file server has no accounts, so no friends. An invite shows before the server has answered.
+  function hasFriends() {
+    const { account, available } = sync.state;
+    return !!account || available || friends.waiting;
+  }
+
+  // ---- Walkthrough -----------------------------------------------------------
+  const tour = createStatsTour({
+    dialog,
+    social: hasFriends,
+    named: () => !!sync.state.account?.name && sync.state.status !== "signed-out",
+    goTo(name) {
+      if (side === name && !friend) return;
+      friend = null;
+      side = name;
+      friends.reset();
+      enter({ keepScroll: card.scrollTop });
+      if (name === "friends") friends.load();
+    },
+  });
+  dialog.addEventListener("close", () => { if (!dialog.open) tour.end(); });
 
   // ---- Friends ---------------------------------------------------------------
   const friends = createFriendsView({
@@ -282,9 +307,11 @@ export function createStatsView({ watch, sync }) {
     receiveInvite: () => friends.receive(),
     /**
      * `saved` is false when this browser couldn't store the latest game; `message` is about signing in.
-     * An unanswered invite opens the Friends side.
+     * An unanswered invite opens the Friends side. `walk` starts the walkthrough, which is otherwise
+     * only offered, the first time.
      */
-    open(saved, message = "") {
+    open(saved, message = "", { walk = false } = {}) {
+      tour.end();
       asking = null;
       problem = message;
       friend = null;
@@ -295,6 +322,9 @@ export function createStatsView({ watch, sync }) {
       own = summarize(loadGames());
       enter();
       if (side === "friends") friends.load();
+      // Not over an invite or a sign-in message, which are what the player came for.
+      if (walk) tour.start();
+      else if (side === "you" && !message) tour.offerOnce();
     },
   };
 }

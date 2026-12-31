@@ -239,9 +239,19 @@ dialog button { min-height: 44px; }
 #stats-btn { display: flex; align-items: center; justify-content: center; }
 #stats-btn svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 #stats { width: 100%; max-width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; }
-#stats[open] { display: flex; }
+#stats[open] { display: flex; flex-direction: column; }
+/* ---- The stats walkthrough (statstour.js): a card under the stats, which scroll above it ---- */
+.stats-tour { flex: none; padding: 10px 14px 12px; border-top: 2px solid var(--accent); background: #262c3b; text-align: center; }
+.stats-tour p { margin: 0; }
+.stats-tour .count { color: var(--muted); font-size: 0.75rem; }
+.stats-tour .count:empty { display: none; }
+.stats-tour .words { margin: 4px 0 8px; font-size: 0.95rem; }
+.stats-tour div { display: flex; justify-content: space-between; }
+.stats-tour .skip { background: transparent; color: var(--muted); }
+.stats-tour .primary { margin-left: auto; }
+.stats-tour-target { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 10px; }
 #stats .stack { display: flex; flex-direction: column; gap: 14px; }
-#stats .card { flex: 1; min-width: 0; padding: 0 16px 18px; overflow-y: auto; overscroll-behavior: contain; }
+#stats .card { position: relative; flex: 1; min-width: 0; min-height: 0; padding: 0 16px 18px; overflow-y: auto; overscroll-behavior: contain; }
 /* One side of the screen gives way to the other with a short fade. */
 #stats :is(#friends, #stats-body, .panel) { animation: ease-in 0.2s ease-out; }
 @keyframes ease-in { from { opacity: 0; } }
