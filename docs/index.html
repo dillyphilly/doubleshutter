@@ -6,6 +6,8 @@
   <title>Double Shutter</title>
   <!-- The game moved: send visitors of the old GitHub Pages address to the new one. -->
   <script>if (location.hostname === "dillyphilly.github.io") location.replace("https://doubleshutter.io/" + location.search + location.hash);</script>
+  <!-- Opened from an iPhone's home screen, as a web app: see --reserve in style.css. -->
+  <script>if (navigator.standalone) document.documentElement.classList.add("standalone");</script>
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -15,7 +17,7 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=83">
+  <link rel="stylesheet" href="style.css?v=85">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
@@ -175,6 +177,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=112"></script>
+  <script type="module" src="app.js?v=114"></script>
 </body>
 </html>

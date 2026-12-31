@@ -1,11 +1,12 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
+import { startTour } from "./tour.js?v=1";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=3";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=3";
+import { createStatsView } from "./statsview.js?v=4";
 import { createSync } from "./sync.js?v=2";
-import { cancelStar, createStarMark, flyStar } from "./star.js?v=5";
+import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -1501,12 +1502,17 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sync
 const signedIn = new URLSearchParams(location.search).get("signin");
 if (signedIn) window.history.replaceState(null, "", location.pathname);
 if (signedIn || invited) statsView.open(savedOk, signedIn === "failed" ? "Signing in didn’t work. Please try again." : "");
-// An invite opened while the game is already on screen. During a lesson it waits for the stats button.
-window.addEventListener("hashchange", () => { if (statsView.receiveInvite() && !tutorial.active) statsView.open(savedOk); });
-// First visit: start the guided game, once any invite is dealt with. Anyone who has already seen the rules
-// isn't interrupted.
+// An invite opened while the game is already on screen. During a lesson or the tour it waits for the stats button.
+window.addEventListener("hashchange", () => { if (statsView.receiveInvite() && !tutorial.active && !document.body.classList.contains("touring")) statsView.open(savedOk); });
+// First visit, once any invite is dealt with: start the guided game, then point out what else there is,
+// whether the game was finished or left early. Anyone who has already seen the rules isn't interrupted.
+const TOUR_DELAY_MS = 600; // the lesson's fade out and the new board's fade in
 const welcome = () => {
-  if (!seen("ds-seen-rules") && !replaying) tutorial.start("basics", () => markSeen("ds-seen-rules"));
+  if (seen("ds-seen-rules") || replaying) return;
+  tutorial.start("basics", () => {
+    markSeen("ds-seen-rules");
+    setTimeout(startTour, TOUR_DELAY_MS);
+  });
 };
 if ($("stats").open) $("stats").addEventListener("close", welcome, { once: true });
 else welcome();

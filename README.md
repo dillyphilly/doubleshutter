@@ -8,7 +8,8 @@
 
 ## Features
 
-- **Guided tutorial** played on the real board. Replay it any time from the **?** button.
+- **Guided tutorial** played on the real board, then a short tour of training mode, stats and help on a
+  first visit. Replay the tutorial any time from the **?** button.
 - **Training mode** with your win chance under best play, a chart of how it changed, feedback
   on weaker moves, and undo and redo. It has its own lesson.
 - **Win card** with a celebration GIF and a share button.
@@ -207,6 +208,7 @@ Pages turned on.
 | `src/` | The API: Google sign-in, stored games and friends |
 | `migrations/` | Database tables |
 | `docs/tutorial.js` | Guided lessons |
+| `docs/tour.js` | The first visit's tour of training mode, stats and help |
 | `docs/celebrate.js` | Win card, confetti and sharing |
 | `docs/star.js` | The perfect-game star and its animation |
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
