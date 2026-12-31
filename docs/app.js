@@ -7,7 +7,7 @@ import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame }
 import { createStatsView } from "./statsview.js?v=9";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=5";
+import { createTally } from "./tally.js?v=6";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);

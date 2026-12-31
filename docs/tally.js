@@ -19,6 +19,7 @@ const FLICK = Array.from({ length: 25 }, (_, i) => {
 });
 const FLICK_MS = 380;
 const EMERGE_MS = 420;
+const COUNT_MS = 450; // a further weaker move: the total counts up with a small bump
 
 const textOf = (distance) => {
   const points = fmtPoints(distance);
