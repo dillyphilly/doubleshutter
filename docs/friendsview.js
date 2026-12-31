@@ -170,7 +170,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     if (!navigator.onLine) { problem = OFFLINE; return show(); }
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const token = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace("=", "");
-    const url = `${location.origin}${location.pathname}#invite=${token}`;
+    const url = `${new URL("invite/", location.href).href.split(/[?#]/)[0]}#invite=${token}`; // its own preview
     const text = "Play Double Shutter with me!";
     // keepalive: the save finishes even if the player leaves for their messages at once.
     api("invites", { method: "POST", body: { token }, keepalive: true }).catch(() => {

@@ -4,7 +4,7 @@
 import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, plural } from "./leaderboard.js?v=4";
-import { createFriendsView } from "./friendsview.js?v=7";
+import { createFriendsView } from "./friendsview.js?v=8";
 import { createStatsTour } from "./statstour.js?v=6";
 import { drawGraph } from "./statsgraph.js?v=4";
 

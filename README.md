@@ -209,6 +209,7 @@ Pages turned on.
 | `docs/sync.js` | Signing in and syncing games |
 | `docs/privacy.html` | Privacy policy |
 | `docs/leaderboard.js` | What friends can compare and how they rank, with no UI code |
+| `docs/invite/` | Where invite links point, so they get their own link preview |
 | `docs/friendsview.js` | Friends screen: names, invites and the leaderboard |
 | `src/` | The API: Google sign-in, stored games and friends |
 | `migrations/` | Database tables |
