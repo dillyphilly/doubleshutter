@@ -111,7 +111,7 @@ export function createTutorial(game) {
       // The arrow only where it leads straight there: past the chip's row it would point at a button.
       if (about === $("train") || about.closest("#board")) side = "above";
     }
-    top = `${Math.round(Math.max(roof, top))}px`;
+    top = `${Math.round(Math.max(roof, Math.min(top, innerHeight - height - 8)))}px`;
     if (card.style.top !== top) card.style.top = top;
     card.dataset.side = side;
     if (!side) return;
@@ -141,6 +141,9 @@ export function createTutorial(game) {
       dismiss: last ? "" : "Exit tutorial",
     });
     document.body.classList.toggle("tut-card-action", !step.until);
+    // On a short screen (a phone on its side) the graph is below the fold, so the lesson scrolls to it and back.
+    if (marked[0]?.closest("#winprob")) $("winprob").scrollIntoView({ block: "end", behavior: "smooth" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function advance() {
@@ -157,6 +160,7 @@ export function createTutorial(game) {
     offering = false;
     card.hidden = true;
     card.classList.remove("placed");
+    window.scrollTo({ top: 0 });
     document.body.classList.remove("tutoring", "tut-card-action");
     const done = onClose;
     onClose = null;

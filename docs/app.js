@@ -1,6 +1,6 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=11";
+import { createTutorial } from "./tutorial.js?v=12";
 import { startTour } from "./tour.js?v=3";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";

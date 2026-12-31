@@ -575,6 +575,12 @@ header { transition: opacity 0.2s; }
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.55); text-align: center;
 }
 #tutorial.placed { transition: top 0.25s ease-out; }
+/* A phone on its side: wider and shorter, so the card fits above the win graph without covering it. */
+@media (max-height: 500px) {
+  #tutorial { max-width: 640px; gap: 4px; padding: 6px 14px; }
+  #tutorial .tut-buttons, #tutorial .tut-buttons button { min-height: 36px; }
+  #tutorial .tut-buttons button { padding-block: 4px; }
+}
 /* A small arrow to what the card is about. */
 #tutorial:is([data-side="above"], [data-side="below"])::before {
   content: ""; position: absolute; left: calc(var(--arrow) - 7px); width: 12px; height: 12px;
