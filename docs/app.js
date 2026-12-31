@@ -7,6 +7,7 @@ import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame }
 import { createStatsView } from "./statsview.js?v=5";
 import { createSync } from "./sync.js?v=3";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
+import { createTally } from "./tally.js?v=1";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -427,7 +428,8 @@ function setStatus(text) {
   widthAnimations = [
     statusLabel.animate([{ width: `${from}px` }, { width: `${to}px` }], timing),
     // The words are centred, so they overhang the box by half of what it still has to grow.
-    mark.element.animate([{ transform: `translateX(${(to - from) / 2}px)` }, { transform: "none" }], timing),
+    ...[mark, tally].map(({ element }) =>
+      element.animate([{ transform: `translateX(${(to - from) / 2}px)` }, { transform: "none" }], timing)),
   ];
 }
 
@@ -549,9 +551,12 @@ function paintBoard() {
 }
 
 // A quiet star by the turn number while no move has been weaker than the best one, in place of a
-// running score. It only looks back, so it gives nothing away about the next move. Training mode,
-// with its own feedback, has none.
+// running score. Once one has been, the star makes way for a total of what the weaker moves gave up.
+// Both only look back, so they give nothing away about the next move. Training mode, with its own
+// feedback, has neither.
 const mark = createStarMark();
+const tally = createTally();
+let talliedGame = null; // the game the chip last showed, so only a change within it animates
 let starGame = null; // the game whose star is in the chip
 let flownGame = null; // the finished game whose star has left for the stats button
 function paintStar() {
@@ -573,6 +578,18 @@ function paintStar() {
     if (own && flownGame === game) mark.keep($("status")); // the room it left is still closing
     else mark.hide();
   }
+  paintTally(own && !training);
+}
+
+function paintTally(counting) {
+  if (!counting) {
+    talliedGame = null;
+    return tally.hide();
+  }
+  const distance = distanceOf(history);
+  if (distance) tally.show($("status"), distance, talliedGame === game);
+  else tally.clear($("status"));
+  talliedGame = game;
 }
 
 let shownRoll = null;

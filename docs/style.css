@@ -137,6 +137,10 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 #hint { height: 1.4em; margin: var(--gap) 0 21px; }
 /* ---- The perfect-game star (star.js) ---- */
 .star-mark { display: inline-block; width: 14px; margin-left: 6px; vertical-align: -2px; }
+.tally {
+  display: inline-flex; justify-content: center; margin-left: 6px; white-space: nowrap;
+  color: #e0645c; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
 .star-mark svg { display: block; width: 14px; height: 14px; overflow: visible; fill: var(--accent); }
 .star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; touch-action: none; }
 .star-body { position: absolute; left: 0; top: 0; width: 120px; height: 120px; visibility: hidden; }

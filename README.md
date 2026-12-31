@@ -50,6 +50,7 @@ and the dice stay the same.
 - A **perfect game** is a finished game where every move was optimal, and a **perfect win** also shuts
   the box. Equally good moves all count as optimal. Outside training mode, a star sits beside the turn
   number while a game is still perfect, and at the end of a perfect one it flies into the stats button.
+  Once a game is no longer perfect, a red total takes the star's place and adds up the distance.
 - The **best comeback** is the win with the lowest win chance along the way.
 - A day counts toward the **play streak** once you finish a game, and toward the **shut streak** if you
   win one.
@@ -212,6 +213,7 @@ Pages turned on.
 | `docs/tour.js` | The first visit's tour of training mode, stats and help |
 | `docs/celebrate.js` | Win card, confetti and sharing |
 | `docs/star.js` | The perfect-game star and its animation |
+| `docs/tally.js` | The running distance from optimal that replaces the star |
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
 | `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
 | `test/` | Tests for the stats and the API |
