@@ -79,8 +79,12 @@ export function createStatsView({ watch, sync }) {
     const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
       comeback ? "Lowest chance won" : friend ? "No wins yet" : "Win a game to set one");
     if (comeback) {
-      const button = el("button", "watch", "Watch");
+      // The whole tile plays the game back. An eye over it says so: on hover, or in its corner on touch.
+      const button = el("button", "watch");
       button.type = "button";
+      button.setAttribute("aria-label",
+        `Watch ${friend ? `${friend.name}’s` : "your"} best comeback, ${fmtChance(comeback.low)}`);
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
       button.addEventListener("click", async () => {
         let { game, lowAt } = comeback;
         if (friend) {
@@ -96,7 +100,7 @@ export function createStatsView({ watch, sync }) {
         dialog.close();
         watch(game, lowAt);
       });
-      const cell = el("dd", "");
+      const cell = el("dd", "cover");
       cell.append(button);
       comebackTile.append(cell);
     }

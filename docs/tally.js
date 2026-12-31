@@ -1,17 +1,18 @@
-// Once a game stops being perfect, a small red total appears just right of the turn chip: the win
+// Once a game stops being perfect, a small red total slides out to the right of the turn chip: the win
 // chance its moves have given up so far, in points. It only looks back, like the star it follows.
 
 import { fmtPoints } from "./leaderboard.js?v=1";
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-// Flicked out of the way: up and to the right in a small arc, gone by the time it comes down.
+// Flicked from the side: a short hop that rolls it nearly onto its head, fading as it comes to ground.
 const FLICK = [
-  { opacity: 1, transform: "none", easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
-  { opacity: 0.8, transform: "translate(17px, -13px) rotate(11deg)", offset: 0.5, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" },
-  { opacity: 0, transform: "translate(32px, -3px) rotate(22deg)" },
+  { opacity: 1, transform: "translate(0, 0) rotate(0deg)", easing: "cubic-bezier(0.2, 0.7, 0.5, 1)" },
+  { opacity: 1, transform: "translate(10px, -11px) rotate(85deg)", offset: 0.45, easing: "cubic-bezier(0.45, 0, 0.9, 0.7)" },
+  { opacity: 0.7, transform: "translate(16px, -3px) rotate(145deg)", offset: 0.8 },
+  { opacity: 0, transform: "translate(18px, 5px) rotate(172deg)" },
 ];
-const FLICK_MS = 420;
-const COUNT_MS = 450;
+const FLICK_MS = 430;
+const EMERGE_MS = 420;
 
 const textOf = (distance) => {
   const points = fmtPoints(distance);
@@ -75,17 +76,19 @@ export function createTally() {
       write(distance);
       if (!animate || still.matches) return;
       if (!was) {
-        // It settles in from above as the star drops away.
-        running = [number.animate([{ opacity: 0, transform: "translateY(-7px)" }, { opacity: 1, transform: "none" }],
-          { duration: 300, delay: 140, fill: "backwards", easing: "ease-out" })];
+        // It slides out from behind the chip as the star drops away.
+        const tucked = element.offsetWidth + parseFloat(getComputedStyle(element).marginLeft);
+        running = [number.animate(
+          [{ opacity: 0, transform: `translateX(${-tucked}px)` }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: "none" }],
+          { duration: EMERGE_MS, delay: 60, fill: "backwards", easing: "cubic-bezier(0.25, 0.8, 0.4, 1)" })];
         return;
       }
       running = [number.animate([{ transform: "none" }, { transform: "scale(1.18)", offset: 0.35 }, { transform: "none" }],
         { duration: COUNT_MS, easing: "ease-in-out" })];
       countUp(from);
     },
-    // A new game: the total is flicked away. It leaves from where it stands, not following the chip as
-    // that narrows for the new game.
+    // A new game, or a shut box: the total is flicked away. It leaves from where it stands, not
+    // following the chip as that changes width.
     clear(chip) {
       if (!total) return; // nothing to show, or already on its way
       stop();

@@ -4,10 +4,10 @@ import { createTutorial } from "./tutorial.js?v=8";
 import { startTour } from "./tour.js?v=1";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=3";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=6";
+import { createStatsView } from "./statsview.js?v=7";
 import { createSync } from "./sync.js?v=3";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=3";
+import { createTally } from "./tally.js?v=4";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -586,7 +586,8 @@ function paintTally(counting) {
     return tally.hide();
   }
   const distance = distanceOf(history);
-  if (distance) tally.show($("status"), distance, talliedGame === game);
+  // A shut box settles it: what was given up no longer matters.
+  if (distance && !game.won) tally.show($("status"), distance, talliedGame === game);
   else tally.clear($("status"));
   talliedGame = game;
 }
