@@ -80,6 +80,7 @@ main {
   margin: 0 auto; border-radius: 999px; font-size: 0.9rem; line-height: 1.6rem; white-space: nowrap;
   transition: padding 0.26s, background-color 0.26s;
 }
+#status { position: relative; }
 #status.chip { padding: 0 12px; background: #2a3040; font-weight: 600; }
 /* Stays centred and whole while it eases between two widths, even one narrower than its words. */
 .status-label { display: flex; justify-content: center; min-width: 0; }
@@ -137,9 +138,15 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 #hint { height: 1.4em; margin: var(--gap) 0 21px; }
 /* ---- The perfect-game star (star.js) ---- */
 .star-mark { display: inline-block; width: 14px; margin-left: 6px; vertical-align: -2px; }
+.tally > span { display: inline-block; }
 .tally {
-  display: inline-flex; justify-content: center; margin-left: 6px; white-space: nowrap;
+  position: absolute; left: 100%; margin-left: 8px; white-space: nowrap;
   color: #e0645c; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+/* The narrowest phones: the winning message and its total still fit between the two buttons. */
+@media (max-width: 359px) {
+  #status:not(.chip) { font-size: 0.8rem; }
+  .tally { margin-left: 4px; font-size: 0.75rem; }
 }
 .star-mark svg { display: block; width: 14px; height: 14px; overflow: visible; fill: var(--accent); }
 .star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; touch-action: none; }

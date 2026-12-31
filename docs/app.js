@@ -7,7 +7,7 @@ import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame }
 import { createStatsView } from "./statsview.js?v=5";
 import { createSync } from "./sync.js?v=3";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=1";
+import { createTally } from "./tally.js?v=2";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -428,8 +428,7 @@ function setStatus(text) {
   widthAnimations = [
     statusLabel.animate([{ width: `${from}px` }, { width: `${to}px` }], timing),
     // The words are centred, so they overhang the box by half of what it still has to grow.
-    ...[mark, tally].map(({ element }) =>
-      element.animate([{ transform: `translateX(${(to - from) / 2}px)` }, { transform: "none" }], timing)),
+    mark.element.animate([{ transform: `translateX(${(to - from) / 2}px)` }, { transform: "none" }], timing),
   ];
 }
 
@@ -551,7 +550,7 @@ function paintBoard() {
 }
 
 // A quiet star by the turn number while no move has been weaker than the best one, in place of a
-// running score. Once one has been, the star makes way for a total of what the weaker moves gave up.
+// running score. Once one has been, the star goes and a total of what the weaker moves gave up shows outside the chip.
 // Both only look back, so they give nothing away about the next move. Training mode, with its own
 // feedback, has neither.
 const mark = createStarMark();
