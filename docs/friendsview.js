@@ -35,9 +35,9 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
   const chips = BOARDS.map((b) => {
     const chip = document.createElement("button");
     chip.type = "button";
-    // In the colour of its number on the You side.
+    // In the colour of its number on the You side, as is everyone's number for it.
     const label = document.createElement("span");
-    label.className = b.key;
+    label.dataset.board = b.key;
     label.textContent = b.label;
     chip.append(label);
     chip.addEventListener("click", () => { board = b; showBoard(); });
@@ -92,6 +92,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
       placeEl.textContent = place ?? "–";
       who.textContent = person.you ? `${person.name} (you)` : person.name;
       score.textContent = text;
+      score.dataset.board = board.key;
       score.classList.toggle("unranked", place === null);
       button.setAttribute("aria-label",
         `${place ? `Number ${place}: ` : ""}${who.textContent}, ${text}. See ${person.you ? "your" : "their"} stats`);
@@ -210,7 +211,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     $("friend-problem").textContent = problem || (failed && ready ? "Couldn’t load your friends. They’ll be back when you’re online." : "");
     $("friend-invite").hidden = !invite;
     if (invite) {
-      $("friend-invite-text").textContent = `${invite.name} invited you to be friends. You’ll see each other’s stats, calendar and best comeback.`;
+      $("friend-invite-text").textContent = `${invite.name} invited you to be friends. You’ll see each other’s stats and best comeback.`;
       $("friend-invite-next").textContent = !account ? "Sign in below to accept." : named ? "" : "Choose a name below to accept.";
       $("friend-accept").hidden = !named;
     }

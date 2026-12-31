@@ -4,7 +4,7 @@ import { createTutorial } from "./tutorial.js?v=15";
 import { startTour } from "./tour.js?v=4";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=15";
+import { createStatsView } from "./statsview.js?v=16";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 import { createTally } from "./tally.js?v=10";
@@ -32,7 +32,7 @@ const trainingLocked = () => game.rolls.length > 0; // the rolls survive a resta
 // history when it ends. Lessons, replays and the hidden rarest win are never saved.
 const newRecording = () => ({ id: newId(), started: Date.now() });
 let recording = newRecording(); // null while the board shows a game that isn't the player's
-let replaying = null; // { game, history, training } of the player's game while a saved one plays back
+let replaying = null; // { game, history, training, owner } of the player's game while a saved one plays back
 let savedOk = true; // false once this browser refuses to store something
 
 function savedGame() {
@@ -387,6 +387,7 @@ function finishRevert() {
 }
 for (const type of ["pointerdown", "keydown", "wheel"]) window.addEventListener(type, finishRevert, { capture: true });
 
+const backToStats = () => `Back to ${replaying.owner || "your"} stats`;
 const sumText = (tiles) => tiles.map((t) => t.value).join(" + ");
 
 // Renders that move into, through or out of history cross-fade; live play changes at once.
@@ -508,7 +509,7 @@ function paintBoard() {
     paintStar();
     $("hint").classList.add("history");
     const target = replaying ? null : revertIndex();
-    const label = replaying ? "Back to your stats" : target === null ? "Back to current"
+    const label = replaying ? backToStats() : target === null ? "Back to current"
       : target === 0 ? "Restart game" : `Revert to turn ${history[target].turn}`;
     rollBtn.querySelector(".label").textContent = label;
     rollBtn.dataset.state = "history";
@@ -531,7 +532,7 @@ function paintBoard() {
     $("hint").textContent = "";
   }
 
-  setStatus(replaying ? "Your best comeback" : game.isOver
+  setStatus(replaying ? `${replaying.owner || "Your"} best comeback` : game.isOver
     ? game.won ? "🥇 You shut the box!!" : "Game over"
     : `Turn ${game.turnCount + (game.dice.length ? 0 : 1)}`);
   status.classList.toggle("chip", !game.won || !!replaying); // the win message stays a plain line
@@ -539,7 +540,7 @@ function paintBoard() {
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
-  const label = replaying ? "Back to your stats" : game.isOver
+  const label = replaying ? backToStats() : game.isOver
     ? "Play again"
     : `Roll ${game.diceToRoll} ${game.diceToRoll > 1 ? "dice" : "die"}`;
   rollBtn.querySelector(".label").textContent = label;
@@ -1434,8 +1435,10 @@ rulesBtn.addEventListener("pointerdown", () => { didReset = false; });
 
 // ---- Stats ------------------------------------------------------------------
 // Plays back a saved game with the win chance graph, opening on event `at`. The player's own game waits.
-function startReplay(saved, at) {
+// `owner` is whose game it is, such as "Maya’s", or nothing for the player's own.
+function startReplay(saved, at, owner) {
   if (!replaying) replaying = { game, history, training };
+  replaying.owner = owner;
   const { game: old, events } = replay(saved.turns);
   swapGame({ game: old, history: events, training: true });
   goToNode(at);

@@ -4,7 +4,7 @@
 import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, plural } from "./leaderboard.js?v=4";
-import { createFriendsView } from "./friendsview.js?v=6";
+import { createFriendsView } from "./friendsview.js?v=7";
 import { createStatsTour } from "./statstour.js?v=6";
 import { drawGraph } from "./statsgraph.js?v=4";
 
@@ -40,6 +40,8 @@ export function createStatsView({ watch, sync }) {
   let left = null; // where the screen was when a comeback was opened from it
   let month = null; // the first of the month on show
   let graphed = null; // the stat whose graph has taken the grid's place, by its key
+
+  const possessive = (name) => `${name}’${/s$/i.test(name) ? "" : "s"}`;
 
   // With a `key`, one of the player's own tiles opens its graph when tapped.
   function tile(label, value, note, color = "", key = null) {
@@ -122,7 +124,7 @@ export function createStatsView({ watch, sync }) {
       const button = el("button", "watch");
       button.type = "button";
       button.setAttribute("aria-label",
-        `Watch ${friend ? `${friend.name}’s` : "your"} best comeback, ${fmtChance(comeback.low)}`);
+        `Watch ${friend ? possessive(friend.name) : "your"} best comeback, ${fmtChance(comeback.low)}`);
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
       button.addEventListener("click", async () => {
         let { game, lowAt } = comeback;
@@ -138,7 +140,7 @@ export function createStatsView({ watch, sync }) {
         }
         left = { side, friend, month, scroll: card.scrollTop };
         dialog.close();
-        watch(game, lowAt);
+        watch(game, lowAt, friend && possessive(friend.name));
       });
       const cell = el("dd", "cover");
       cell.append(button);
@@ -233,6 +235,7 @@ export function createStatsView({ watch, sync }) {
       return tour.refresh();
     }
     stats = friend ? friend.stats : own;
+    $("calendar").hidden = !!friend; // which days a friend played is theirs
     $("friend-empty").hidden = !!stats;
     $("friend-empty").textContent = friend ? `${friend.name} hasn’t shared any games yet.` : "";
     $("stats-shown").hidden = !stats;

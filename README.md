@@ -65,7 +65,7 @@ and the dice stay the same.
   for 7 days, for anyone who has it, and they have to accept. Removing a friend
   removes you from each other's lists and cancels your links.
 - The **leaderboard** ranks you and your friends by one stat at a time. Distance from optimal and shut rate
-  need 10 games. Tap a friend for their stats and calendar, and to watch their best comeback.
+  need 10 games. Tap a friend for their stats, and to watch their best comeback.
 - Each player's own browser works out the stats that friends see, so someone determined could fake them.
 
 ## Development
