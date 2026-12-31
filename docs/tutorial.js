@@ -8,6 +8,7 @@ export function createTutorial(game) {
   const tiles = (...spots) => () => spots.map(([row, col]) => game.tile(row, col));
   const graph = () => [$("winprob")];
   const chip = () => [$("status")];
+  const debt = () => [document.querySelector("#status .tally")];
   const rolled = () => game.state().pending;
   const moved = (turn) => () => !game.state().pending && game.state().turn === turn;
 
@@ -27,9 +28,9 @@ export function createTutorial(game) {
       { text: "Shutting the 8 alone would have been better, so the star dropped off and a red number took its place.",
         look: chip },
       { text: "The red number is how far you are from optimal. That move gave up 3.5 points of your chance to shut the box.",
-        look: chip },
+        look: debt },
       { text: "Each weaker move adds to it, so the closer to zero, the better. Your stats show the average per move as From optimal.",
-        look: chip },
+        look: debt },
       { text: "Let’s skip ahead a few turns, to the end of a game." },
       // Every tile shut except the top 3 and top 1.
       { text: "With 6 or less showing, you roll just one die. Tap Roll.", targets: roll,
@@ -117,7 +118,7 @@ export function createTutorial(game) {
       side = "below";
     } else {
       top = box("status-row").top - height - 14;
-      if (about === $("status")) side = "above";
+      if (about === $("status") || about.classList.contains("tally")) side = "above";
       // The arrow only where it leads straight there: past the chip's row it would point at a button.
       if (about === $("train") || about.closest("#board")) side = "above";
     }

@@ -1,10 +1,10 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=14";
-import { startTour } from "./tour.js?v=3";
+import { createTutorial } from "./tutorial.js?v=15";
+import { startTour } from "./tour.js?v=4";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=13";
+import { createStatsView } from "./statsview.js?v=14";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 import { createTally } from "./tally.js?v=9";
@@ -1450,6 +1450,10 @@ function endReplay() {
 const sync = createSync(() => statsView.refresh());
 const statsView = createStatsView({ watch: startReplay, sync });
 $("stats-btn").addEventListener("click", () => statsView.open(savedOk));
+$("replay-tour").addEventListener("click", () => {
+  $("rules").close();
+  startTour();
+});
 $("replay-stats").addEventListener("click", () => {
   $("rules").close();
   statsView.open(savedOk, "", { walk: true });
@@ -1552,7 +1556,7 @@ const welcome = () => {
   if (seen("ds-seen-rules") || replaying) return;
   tutorial.start("basics", () => {
     markSeen("ds-seen-rules");
-    setTimeout(startTour, TOUR_DELAY_MS);
+    startTour(TOUR_DELAY_MS);
   });
 };
 if ($("stats").open) $("stats").addEventListener("close", welcome, { once: true });

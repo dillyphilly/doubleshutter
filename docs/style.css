@@ -253,7 +253,8 @@ dialog button { min-height: 44px; }
 /* ---- Stats (statsview.js) ---- */
 #stats-btn { display: flex; align-items: center; justify-content: center; }
 #stats-btn svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
-#stats { width: 100%; max-width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; }
+/* One height for every side of it, so that nothing jumps in going from You to Friends. */
+#stats { width: 100%; max-width: min(440px, calc(100vw - 24px)); height: min(780px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; }
 #stats[open] { display: flex; }
 /* ---- The stats walkthrough (statstour.js): a card floating beside what it is about ---- */
 .stats-tour {
@@ -608,7 +609,9 @@ header { transition: opacity 0.2s; }
 .tut-buttons { display: flex; justify-content: space-between; min-height: 44px; }
 #tut-skip { background: transparent; color: var(--muted); }
 #tut-next { margin-left: auto; }
-.replays { display: flex; flex-wrap: wrap; gap: 8px; }
+.replays { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.replays button { display: flex; align-items: center; gap: 8px; padding: 10px 10px; text-align: left; font-size: 0.85rem; line-height: 1.25; }
+.replays svg { flex: none; width: 20px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* The thing to tap: a subtle pulse inside its own edges, so nothing cuts it off and neighbours never overlap. */
 [data-tut], #tut-next { outline: 3px solid #fff; outline-offset: -4px; animation: tut-pulse 1.2s ease-in-out infinite; }
 .tile.selected[data-tut] { animation: none; outline-offset: -3px; }
@@ -630,6 +633,7 @@ dialog.tour {
   padding: 12px 14px; border-color: var(--accent); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); font-size: 0.95rem;
 }
 dialog.tour::backdrop { background: transparent; }
+dialog.tour.waiting { visibility: hidden; }
 dialog.tour::before {
   content: ""; position: absolute; top: -7px; left: calc(var(--arrow) - 7px); width: 12px; height: 12px;
   background: inherit; border: solid var(--accent); border-width: 1px 0 0 1px; transform: rotate(45deg);

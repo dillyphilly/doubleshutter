@@ -1,6 +1,6 @@
 // The end of onboarding: four stops that point out training mode, a new game, stats and help on their real
 // buttons. It is a modal dialog with a see-through backdrop, so nothing else can be tapped or reached
-// by keyboard while it shows.
+// by keyboard while it shows, and only its own button ends it.
 
 const STOPS = [
   { target: "train", title: "Training mode",
@@ -11,9 +11,11 @@ const STOPS = [
   { target: "rules-btn", title: "Help", text: "The rules and lessons, any time." },
 ];
 
-export function startTour() {
+// `delay` holds the first card back while the board settles. The dialog is up, and blocking, all along.
+export function startTour(delay = 0) {
   const dialog = document.createElement("dialog");
   dialog.className = "tour";
+  dialog.setAttribute("closedby", "none");
   dialog.setAttribute("aria-labelledby", "tour-title");
   dialog.setAttribute("aria-describedby", "tour-text");
   dialog.innerHTML = '<h2 id="tour-title"></h2><p id="tour-text"></p>'
@@ -50,16 +52,26 @@ export function startTour() {
     if (++index < STOPS.length) show();
     else dialog.close();
   });
-  dialog.addEventListener("close", () => { // "Got it", or Escape
-    target.classList.remove("tour-target");
+  // Escape would otherwise end it early.
+  const hold = (e) => { if (e.key === "Escape") e.preventDefault(); };
+  window.addEventListener("keydown", hold, true);
+  dialog.addEventListener("cancel", (e) => e.preventDefault());
+  dialog.addEventListener("close", () => {
+    window.removeEventListener("keydown", hold, true);
+    target?.classList.remove("tour-target");
     document.body.classList.remove("touring");
     window.removeEventListener("resize", place);
     dialog.remove();
   });
-  window.addEventListener("resize", place);
 
   document.body.append(dialog);
-  document.body.classList.add("touring");
+  dialog.classList.add("waiting");
   dialog.showModal();
-  show();
+  setTimeout(() => {
+    dialog.classList.remove("waiting");
+    document.body.classList.add("touring");
+    window.addEventListener("resize", place);
+    show();
+    next.focus({ preventScroll: true });
+  }, delay);
 }
