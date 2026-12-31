@@ -10,14 +10,14 @@ const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 const AIRBORNE = 0.85; // how much of the throw is seen, 1 being back at its starting height
 const FLICK = Array.from({ length: 25 }, (_, i) => {
   const t = (i / 24) * AIRBORNE;
-  const x = 24 * t, y = -52 * t * (1 - t), turn = 215 * t;
+  const x = 36 * t, y = -32 * t * (1 - t), turn = 215 * t;
   return {
     offset: i / 24,
     opacity: Math.min(1, Math.max(0, (AIRBORNE - t) / (AIRBORNE - 0.35))),
     transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${turn.toFixed(1)}deg)`,
   };
 });
-const FLICK_MS = 380;
+const FLICK_MS = 320;
 const EMERGE_MS = 420;
 const COUNT_MS = 450; // a further weaker move: the total counts up with a small bump
 

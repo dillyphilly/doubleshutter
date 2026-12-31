@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Guided tutorial** played on the real board, then a short tour of training mode, stats and help on a
+- **Guided tutorial** played on the real board, then a short tour of training mode, new game, stats and help on a
   first visit. Replay the tutorial any time from the **?** button. The first look at your stats offers a walkthrough
   of both tabs, which the **?** button can start again.
 - **Training mode** with your win chance under best play, a chart of how it changed, feedback

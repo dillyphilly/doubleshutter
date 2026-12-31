@@ -1,4 +1,4 @@
-// A walkthrough of the stats screen, both sides of it, in a card under the stats themselves. It is
+// A walkthrough of the stats screen, both sides of it, in a card floating beside each part. It is
 // offered the first time the screen is opened, and can be started again from the help panel.
 
 const SEEN = "ds-stats-tour";
@@ -45,7 +45,7 @@ export function createStatsTour({ dialog, social, named, goTo }) {
     { side: "you", target: () => $("stats-numbers").children[5],
       text: () => "Once you’ve won, tap Best comeback to watch that game again." },
     { side: "you", target: () => $("cal-days").parentElement,
-      text: () => "The calendar marks the days you played, in green where you shut the box." },
+      text: () => "The calendar marks the days you played, in purple where you shut the box." },
     ...friendsStops(),
   ];
 
@@ -60,12 +60,30 @@ export function createStatsTour({ dialog, social, named, goTo }) {
     const step = steps[index];
     const target = step.target();
     words.textContent = step.text();
-    if (target === marked) return;
-    mark(target);
-    // Scrolls the stats only: the page behind must stay put.
-    const top = target.offsetTop - card.querySelector(".stats-bar").offsetHeight - 10;
-    card.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    if (target !== marked) {
+      mark(target);
+      // Scrolls the stats only: the page behind must stay put.
+      const above = target.getBoundingClientRect().top - card.getBoundingClientRect().top;
+      card.scrollTop += above - card.querySelector(".stats-bar").offsetHeight - 10;
+    }
+    place();
   }
+
+  // Under what it is about, else over it, else along the bottom. The offer sits in the middle.
+  function place() {
+    const screen = dialog.getBoundingClientRect();
+    const height = box.offsetHeight;
+    let top = (screen.height - height) / 2;
+    if (marked) {
+      const at = marked.getBoundingClientRect();
+      const under = at.bottom - screen.top + 14, over = at.top - screen.top - height - 14;
+      const lowest = screen.height - height - 12;
+      top = under <= lowest ? under : over >= card.querySelector(".stats-bar").offsetHeight ? over : lowest;
+    }
+    box.style.top = `${Math.max(8, top)}px`;
+  }
+  card.addEventListener("scroll", () => { if (steps) place(); }, { passive: true });
+  window.addEventListener("resize", () => { if (steps || offering) place(); });
 
   function show() {
     const step = steps[index];
@@ -116,6 +134,7 @@ export function createStatsTour({ dialog, social, named, goTo }) {
     skip.hidden = false;
     next.textContent = "Show me";
     dialog.append(box);
+    place();
   }
 
   function remember() {

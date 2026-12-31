@@ -5,7 +5,7 @@ import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
 import { createFriendsView } from "./friendsview.js?v=3";
-import { createStatsTour } from "./statstour.js?v=2";
+import { createStatsTour } from "./statstour.js?v=3";
 import { drawGraph } from "./statsgraph.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -59,8 +59,6 @@ export function createStatsView({ watch, sync }) {
 
   function openGraph(key) {
     graphed = key;
-    const grid = $("stats-numbers");
-    $("stat-graph").style.minHeight = `${grid.offsetHeight}px`; // the calendar below stays put
     showGraph();
     $("stat-back").focus({ preventScroll: true });
   }
@@ -72,9 +70,9 @@ export function createStatsView({ watch, sync }) {
 
   function showGraph() {
     const open = !!graphed && !friend;
-    $("stats-numbers").hidden = open;
+    $("stat-area").classList.toggle("graphing", open); // the grid keeps its room underneath
     $("stat-graph").hidden = !open;
-    $("stat-hint").hidden = open || !!friend;
+    $("stat-hint").hidden = !!friend;
     if (open) drawGraph($("stat-graph"), graphed, timeline(loadGames()));
   }
   $("stat-back").addEventListener("click", () => {

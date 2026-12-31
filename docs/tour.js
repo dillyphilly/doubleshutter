@@ -1,10 +1,12 @@
-// The end of onboarding: three stops that point out training mode, stats and help on their real
+// The end of onboarding: four stops that point out training mode, a new game, stats and help on their real
 // buttons. It is a modal dialog with a see-through backdrop, so nothing else can be tapped or reached
 // by keyboard while it shows.
 
 const STOPS = [
   { target: "train", title: "Training mode",
     text: "See your win chance and undo moves. Turn it on before your first roll." },
+  { target: "new", title: "New game",
+    text: "Start over at any point. A game you leave partway counts as a loss." },
   { target: "stats-btn", title: "Your stats", text: "Your streaks, perfect games and best comeback." },
   { target: "rules-btn", title: "Help", text: "The rules and lessons, any time." },
 ];
