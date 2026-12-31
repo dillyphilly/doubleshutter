@@ -103,12 +103,12 @@ export function createStatsTour({ dialog, social, named, goTo }) {
     dialog.classList.remove("walking");
   }
 
-  // Back to the player's own side, where they began.
-  function finish() {
+  // Walked to the end, the player stays on the side it ended on, Friends. Skipping goes back to their own.
+  function finish(skipped) {
     const walked = !!steps;
     end();
     if (walked) {
-      goTo("you");
+      if (skipped) goTo("you");
       card.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
@@ -143,13 +143,13 @@ export function createStatsTour({ dialog, social, named, goTo }) {
 
   next.addEventListener("click", () => {
     if (offering) start();
-    else if (index === steps.length - 1) finish();
+    else if (index === steps.length - 1) finish(false);
     else {
       index += 1;
       show();
     }
   });
-  skip.addEventListener("click", finish);
+  skip.addEventListener("click", () => finish(true));
 
   // While it walks, only the card underneath and the way out respond. Scrolling still works.
   card.addEventListener("click", (e) => {

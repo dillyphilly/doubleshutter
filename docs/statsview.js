@@ -5,7 +5,7 @@ import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=3";
 import { createFriendsView } from "./friendsview.js?v=5";
-import { createStatsTour } from "./statstour.js?v=5";
+import { createStatsTour } from "./statstour.js?v=6";
 import { drawGraph } from "./statsgraph.js?v=3";
 
 const $ = (id) => document.getElementById(id);

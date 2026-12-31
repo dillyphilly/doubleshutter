@@ -100,6 +100,21 @@ main {
 #train[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .no-training #wp-prev, .no-training #wp-next, .no-training #winprob { display: none; }
 
+/* In training mode the graph sits close under the hint. On a phone the board takes up that room above it, so
+   it stays in easy reach; a short screen keeps it. */
+body:not(.no-training) #winprob { margin-top: 0; }
+@media (max-width: 599px) {
+  body:not(.no-training) #status-row { margin-top: clamp(0px, calc(100dvh - 620px), 22px); }
+}
+/* A desktop window has no thumb to reach with, and needs that room to show the whole graph. */
+@media (min-width: 600px) and (min-height: 501px) {
+  body:not(.no-training) header { margin-bottom: 0; }
+}
+@media (min-width: 600px) and (min-height: 501px) and (max-height: 660px) {
+  body:not(.no-training) main { padding-top: 4px; }
+  body:not(.no-training) #play { padding-bottom: 0; --status-gap: 8px; }
+}
+
 /* Two rows of nine; the top row only shows tiles revealed by a shut bottom tile. */
 #board { display: grid; gap: 6px; }
 .row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
@@ -292,11 +307,11 @@ dialog button { min-height: 44px; }
 .stat.gold .value { color: var(--accent); }
 .stat.red .value { color: #e0645c; }
 .stat.box .value { color: var(--box); }
-/* A perfect win is both at once: the purple of a shut box running into the gold of a perfect game, which
-   sits on the side of the perfect rate beside it. */
+/* A perfect win is both at once: the purple of a shut box above the diagonal, the gold of a perfect game
+   below it, on the side of the perfect rate beside it. */
 .stat.both .value {
   align-self: center; padding: 0 2px; color: transparent;
-  background: linear-gradient(90deg, var(--box) 30%, var(--accent) 70%);
+  background: linear-gradient(to bottom right, var(--box) 50%, var(--accent) 50%); /* split corner to corner */
   -webkit-background-clip: text; background-clip: text;
 }
 .stat { position: relative; }

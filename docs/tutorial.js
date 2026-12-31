@@ -24,7 +24,11 @@ export function createTutorial(game) {
         targets: roll, enter: () => game.deal([5, 3]), until: rolled },
       { text: "You can combine tiles, including revealed ones. Tap the top 3 and the bottom 5.",
         targets: tiles([1, 6], [0, 4]), until: moved(2) },
-      { text: "Shutting the 8 would have been better, so the star dropped off. The red number shows how much of your chance to shut the box that move gave up.",
+      { text: "Shutting the 8 alone would have been better, so the star dropped off and a red number took its place.",
+        look: chip },
+      { text: "The red number is how far you are from optimal. That move gave up 3.5 points of your chance to shut the box.",
+        look: chip },
+      { text: "Each weaker move adds to it, so the closer to zero, the better. Your stats show the average per move as From optimal.",
         look: chip },
       { text: "Let’s skip ahead a few turns, to the end of a game." },
       // Every tile shut except the top 3 and top 1.

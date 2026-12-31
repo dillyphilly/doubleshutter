@@ -1,10 +1,10 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=13";
+import { createTutorial } from "./tutorial.js?v=14";
 import { startTour } from "./tour.js?v=3";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=12";
+import { createStatsView } from "./statsview.js?v=13";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 import { createTally } from "./tally.js?v=9";
@@ -508,7 +508,7 @@ function paintBoard() {
     paintStar();
     $("hint").classList.add("history");
     const target = replaying ? null : revertIndex();
-    const label = replaying ? "Back to your game" : target === null ? "Back to current"
+    const label = replaying ? "Back to your stats" : target === null ? "Back to current"
       : target === 0 ? "Restart game" : `Revert to turn ${history[target].turn}`;
     rollBtn.querySelector(".label").textContent = label;
     rollBtn.dataset.state = "history";
@@ -539,7 +539,7 @@ function paintBoard() {
 
   // One persistent button: it shows the label when idle and the dice, muted and
   // inert, while a move is pending. The shape never leaves the page.
-  const label = replaying ? "Back to your game" : game.isOver
+  const label = replaying ? "Back to your stats" : game.isOver
     ? "Play again"
     : `Roll ${game.diceToRoll} ${game.diceToRoll > 1 ? "dice" : "die"}`;
   rollBtn.querySelector(".label").textContent = label;
@@ -893,7 +893,9 @@ function drawWinProb() {
   const w = chart.clientWidth;
   if (!w) return;
   // Scale the whole component with its width, like the board tiles do.
-  const k = Math.min(2, Math.max(1, w / 420)); // the number and delta scale by this alone
+  // A wide window that isn't tall gets a smaller graph, so its number stays on screen: 480px is about what
+  // the page above it takes, and 170px what each step of scale adds.
+  const k = Math.min(2, Math.max(1, Math.min(w / 420, (innerHeight - 480) / 170))); // the number and delta scale by this alone
   wpScale = k * WP_GRAPH_SCALE;
   // The pan is in px, so rescale it with the spacing: a resize or rotation keeps the same node centered.
   const oldStep = WP_STEP;
