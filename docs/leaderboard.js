@@ -8,8 +8,7 @@ export function fmtPoints(distance, digits = 1) {
   return distance > 0 && Number(text) === 0 ? `<${(10 ** -digits).toFixed(digits)}` : text;
 }
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-// "1 in 24". Under 1 in 10 a whole number is too coarse, so it gets a decimal.
-export const fmtRate = (wins, games) => (wins ? `1 in ${+(games / wins).toFixed(games / wins < 10 ? 1 : 0)}` : "–");
+export const fmtRate = (wins, games) => (wins ? `1 in ${Math.round(games / wins)}` : "–");
 export const fmtChance = (p) => `${(p * 100).toFixed(1)}%`;
 
 // `score` is null when there is nothing to rank yet. Scores that are only noise apart are equal.
@@ -19,20 +18,20 @@ export const BOARDS = [
     key: "distance", label: "From optimal", note: "Win chance points lost per move. Lower is better.", lowest: true,
     average: true, score: (s) => (s.moves ? s.distance / s.moves : null), show: (s) => fmtPoints(s.distance / s.moves, 2),
   },
+  count("wins", "Boxes shut", "Every box shut so far."),
   {
     key: "rate", label: "Shut rate", note: "How often a game ends with the box shut.",
     average: true, score: (s) => s.wins / s.games, show: (s) => (s.wins ? fmtRate(s.wins, s.games) : `0 in ${s.games}`),
   },
-  count("wins", "Boxes shut", "Every box shut so far."),
-  {
-    key: "perfectRate", label: "Perfect rate", note: "How often a game is perfect: finished with every move optimal.",
-    average: true, score: (s) => s.perfectGames / s.games,
-    show: (s) => (s.perfectGames ? fmtRate(s.perfectGames, s.games) : `0 in ${s.games}`),
-  },
-  count("perfectWins", "Perfect wins", "Perfect games that also shut the box."),
   {
     key: "comeback", label: "Best comeback", note: "The lowest win chance in a game that was won.", lowest: true,
     score: (s) => s.comeback?.low ?? null, show: (s) => fmtChance(s.comeback.low),
+  },
+  count("perfectWins", "Perfect wins", "Perfect games that also shut the box."),
+  {
+    key: "perfectRate", label: "Perfect rate", note: "How often a game is perfect: finished with every move optimal.",
+    average: true, score: (s) => s.perfectGames / s.games,
+    show: (s) => fmtChance(s.perfectGames / s.games),
   },
   {
     key: "played", label: "Play streak", note: "Days in a row with a finished game, up to now.",

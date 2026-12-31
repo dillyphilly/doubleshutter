@@ -9,8 +9,6 @@ export function createTutorial(game) {
   const rolled = () => game.state().pending;
   const moved = (turn) => () => !game.state().pending && game.state().turn === turn;
 
-  const viewingStart = () => game.state().viewing && game.state().at === 0;
-
   // A step ends when `until` turns true, or with the card's button when it has none.
   const LESSONS = {
     basics: [
@@ -43,22 +41,7 @@ export function createTutorial(game) {
       { text: "You’re looking at the past. Tap Revert to take the move back. The dice stay the same.",
         targets: roll, until: () => !game.state().viewing && rolled() && game.state().events === 2 },
       { text: "This time, shut the 7.", targets: tiles([0, 6]), until: moved(1) },
-      { text: "Much better. Let’s skip ahead a few turns, so there’s more to look back on." },
-      { text: "Press and hold the undo arrow to rewind all the way to the start.",
-        targets: () => [$("wp-prev")], gesture: "hold", until: viewingStart,
-        // [dice, tiles shut] for each skipped turn.
-        enter: () => game.play([
-          [[5, 3], [[1, 6], [0, 4]]],
-          [[5, 4], [[0, 8]]],
-          [[6, 4], [[0, 5], [0, 3]]],
-        ]) },
-      { text: "Now press and hold the redo arrow to fast-forward to the present.",
-        targets: () => [$("wp-next")], gesture: "hold", until: () => !game.state().viewing },
-      { text: "You can scroll, too. Swipe the graph to the right, all the way back to the start.",
-        targets: () => [$("winprob")], gesture: "swipe-right", until: viewingStart },
-      { text: "Now swipe left, all the way back to the Now dot.",
-        targets: () => [$("winprob")], gesture: "swipe-left", until: () => !game.state().viewing },
-      { text: "That’s training mode. Turn it on or off with the cap before your first roll.",
+      { text: "Much better. That’s training mode. Turn it on or off with the cap before your first roll.",
         button: "Start playing" },
     ],
   };
@@ -74,7 +57,7 @@ export function createTutorial(game) {
   let marked = [];
 
   function mark(elements, look = []) {
-    marked.forEach((el) => ["data-tut", "data-tut-look", "data-gesture"].forEach((a) => el.removeAttribute(a)));
+    marked.forEach((el) => ["data-tut", "data-tut-look"].forEach((a) => el.removeAttribute(a)));
     marked = [...elements, ...look];
     elements.forEach((el) => el.setAttribute("data-tut", ""));
     look.forEach((el) => el.setAttribute("data-tut-look", ""));
@@ -131,68 +114,10 @@ export function createTutorial(game) {
     placing = requestAnimationFrame(keepPlaced);
   }
 
-  // An animated finger over the target, for gestures that a pulse (meaning "tap") can't show.
-  const hint = $("tut-gesture");
-  let gesture = null; // { kind, el, target } while one shows
-  let following = null;
-
-  function follow() {
-    const { left, top, width, height } = gesture.el.getBoundingClientRect();
-    Object.assign(hint.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-    following = requestAnimationFrame(follow);
-  }
-
-  function showGesture(kind, target) {
-    cancelAnimationFrame(following);
-    clearInterval(resting);
-    gesture = null;
-    hint.hidden = !kind;
-    hint.classList.remove("touching");
-    if (!kind) return;
-    target.setAttribute("data-gesture", "");
-    gesture = { kind, target, el: kind === "hold" ? target : $("wp-chart") };
-    hint.dataset.kind = kind;
-    follow();
-  }
-
-  // A swipe can take several goes, so its hint waits for the graph to sit still for a while.
-  const REST_MS = 1200;
-  let resting = null;
-
-  function returnAfterRest() {
-    clearInterval(resting);
-    let still = 0;
-    resting = setInterval(() => {
-      still = game.state().moving ? 0 : still + 100;
-      if (still < REST_MS) return;
-      clearInterval(resting);
-      hint.hidden = true;
-      hint.classList.remove("touching");
-      void hint.offsetWidth; // start the animation from the beginning
-      hint.hidden = false;
-    }, 100);
-  }
-
-  // The hint gets out of the way when the player touches the target.
-  function touched(e) {
-    if (!gesture?.target.contains(e.target)) return;
-    hint.classList.add("touching");
-    if (gesture.kind !== "hold") returnAfterRest();
-  }
-  window.addEventListener("pointerdown", touched, true);
-  window.addEventListener("wheel", touched, { capture: true, passive: true });
-  // Let go of an arrow too soon and its hint comes straight back.
-  for (const type of ["pointerup", "pointercancel"]) {
-    window.addEventListener(type, () => {
-      if (gesture?.kind === "hold") hint.classList.remove("touching");
-    }, true);
-  }
-
   function show() {
     const step = lesson[index];
     const last = index === lesson.length - 1;
     mark([]);
-    showGesture(null);
     step.enter?.();
     mark(step.targets?.() ?? [], step.look?.() ?? []);
     showCard({
@@ -202,7 +127,6 @@ export function createTutorial(game) {
       dismiss: last ? "" : "Exit tutorial",
     });
     document.body.classList.toggle("tut-card-action", !step.until);
-    showGesture(step.gesture, marked[0]);
   }
 
   function advance() {
@@ -229,7 +153,6 @@ export function createTutorial(game) {
   function close() {
     if (closing) return;
     mark([]);
-    showGesture(null);
     if (!lesson) return dismiss(); // only the offer was showing
     closing = true;
     const training = lesson === LESSONS.training;
@@ -285,7 +208,6 @@ export function createTutorial(game) {
     start,
     offerTraining,
     get active() { return !!lesson; },
-    get holdable() { return lesson?.[index]?.gesture === "hold"; }, // may an arrow repeat while held?
     // Called after every board render.
     check() {
       if (offering && (game.state().pending || game.state().turn > 0)) return close();

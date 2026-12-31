@@ -3,10 +3,10 @@
 
 import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
-import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=2";
-import { createFriendsView } from "./friendsview.js?v=4";
-import { createStatsTour } from "./statstour.js?v=4";
-import { drawGraph } from "./statsgraph.js?v=2";
+import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=3";
+import { createFriendsView } from "./friendsview.js?v=5";
+import { createStatsTour } from "./statstour.js?v=5";
+import { drawGraph } from "./statsgraph.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -116,6 +116,7 @@ export function createStatsView({ watch, sync }) {
     const none = "–";
     const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
       comeback ? "Lowest chance won" : friend ? "No wins yet" : "Win a game to set one");
+    comebackTile.classList.add("comeback");
     if (comeback) {
       // The whole tile plays the game back. An eye over it says so: on hover, or in its corner on touch.
       const button = el("button", "watch");
@@ -149,11 +150,11 @@ export function createStatsView({ watch, sync }) {
     // do with shutting the box, and a perfect win, being both, runs from one to the other.
     $("stats-numbers").replaceChildren(
       tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "red", "distance"),
-      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "box", "rate"),
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "box", "wins"),
-      tile("Perfect rate", fmtRate(perfectGames, games), `${perfectGames} of ${plural(games, "game")}`, "gold", "perfectRate"),
-      tile("Perfect wins", String(perfectWins), "And a shut box", "both", "perfectWins"),
+      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "box", "rate"),
       comebackTile,
+      tile("Perfect wins", String(perfectWins), "And a shut box", "both", "perfectWins"),
+      tile("Perfect rate", games ? fmtChance(perfectGames / games) : none, `${perfectGames} of ${plural(games, "game")}`, "gold", "perfectRate"),
       streak("Play streak", playedStreak, "", "played"),
       streak("Shut streak", shutStreak, "box", "shut"),
       tile("Most in a day", bestDay ? String(bestDay.wins) : none,

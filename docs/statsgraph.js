@@ -1,7 +1,7 @@
 // One of the player's stats over time, drawn in the place of the grid of numbers. A single series, so
 // the title names it and there is no legend; the value above the graph is the day under the pointer.
 
-import { fmtPoints, fmtRate, plural } from "./leaderboard.js?v=2";
+import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=3";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const whole = (n) => String(Math.round(n));
@@ -27,7 +27,7 @@ const STATS = {
   perfectRate: {
     title: "Perfect rate", color: "gold", line: "slope", note: "The share of all your games so far that were perfect.",
     value: (d) => (d.games ? (d.perfectGames / d.games) * 100 : null), axis: (v) => `${+v.toFixed(1)}%`,
-    read: (d) => (d.perfectGames ? fmtRate(d.perfectGames, d.games) : `0 in ${d.games}`),
+    read: (d) => fmtChance(d.perfectGames / d.games),
   },
   perfectWins: count("Perfect wins", "both", "perfectWins", "Your total so far.", "win"),
   played: count("Play streak", "", "playedStreak", "The streak as it stood each day.", "day"),
@@ -103,7 +103,7 @@ export function drawGraph(box, key, days) {
 
     const defs = svg("defs", {});
     const both = svg("linearGradient", { id: "graph-both", x1: 0, x2: width, y1: 0, y2: 0, gradientUnits: "userSpaceOnUse" });
-    both.append(svg("stop", { offset: "0.3", "stop-color": "#f2c14e" }), svg("stop", { offset: "0.7", "stop-color": "#b79cff" }));
+    both.append(svg("stop", { offset: "0.3", "stop-color": "#b79cff" }), svg("stop", { offset: "0.7", "stop-color": "#f2c14e" }));
     defs.append(both);
     root.append(defs);
 

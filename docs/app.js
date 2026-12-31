@@ -1,13 +1,13 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=9";
+import { createTutorial } from "./tutorial.js?v=10";
 import { startTour } from "./tour.js?v=3";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=11";
+import { createStatsView } from "./statsview.js?v=12";
 import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=8";
+import { createTally } from "./tally.js?v=9";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -1231,7 +1231,7 @@ for (const [id, dir] of [["wp-prev", -1], ["wp-next", 1]]) {
     release();
     stepping = true;
     stepNode(dir);
-    if (tutorial.active && !tutorial.holdable) return; // most lesson steps want a single step
+    if (tutorial.active) return; // lesson steps want a single step
     let gap = HOLD_FIRST_MS;
     const repeat = () => {
       stepNode(dir);
@@ -1475,24 +1475,9 @@ const tutorial = createTutorial({
     swapGame({ game, history: [{ ...startEntry(), turn }], training });
   },
   tile: (row, col) => buttons[row][col],
-  // Skip ahead by playing turns at once, with no animation: [dice, [[row, col], ...]] each.
-  play(turns) {
-    for (const [dice, spots] of turns) {
-      game.rolls[game.turnCount] = dice;
-      game.roll();
-      history.push(playedEntry("roll", winChanceAfterRoll(game), game.currentRoll, null));
-      const visible = game.visibleBoard();
-      const tiles = spots.map(([row, index]) => ({ row, index, value: visible[row][index] }));
-      game.shut(tiles);
-      history.push(playedEntry("shut", winChanceBefore(game), null, tiles));
-    }
-    render();
-    drawWinProb();
-  },
   state: () => ({
     turn: game.turnCount, pending: game.awaitingMove, won: game.won,
-    viewing: historyMode, events: history.length, at: viewIndex ?? history.length, training,
-    moving: !!(drag || panAnim), // the graph is being dragged or is still coasting
+    viewing: historyMode, events: history.length, training,
   }),
 });
 
