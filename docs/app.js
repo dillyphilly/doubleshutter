@@ -1,6 +1,7 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
+import { startTour } from "./tour.js?v=1";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
 import { createStatsView } from "./statsview.js?v=3";
@@ -1502,5 +1503,12 @@ if (signedIn) {
   window.history.replaceState(null, "", location.pathname);
   statsView.open(savedOk, signedIn === "failed" ? "Signing in didn’t work. Please try again." : "");
 }
-// First visit: start the guided game. Anyone who has already seen the rules isn't interrupted.
-if (!seen("ds-seen-rules")) tutorial.start("basics", () => markSeen("ds-seen-rules"));
+// First visit: start the guided game, then point out what else there is, whether the game was finished
+// or left early. Anyone who has already seen the rules isn't interrupted.
+const TOUR_DELAY_MS = 600; // the lesson's fade out and the new board's fade in
+if (!seen("ds-seen-rules")) {
+  tutorial.start("basics", () => {
+    markSeen("ds-seen-rules");
+    setTimeout(startTour, TOUR_DELAY_MS);
+  });
+}

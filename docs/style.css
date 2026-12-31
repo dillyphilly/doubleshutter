@@ -458,6 +458,25 @@ body.tut-card-action :is(#status-row, #board, #slot, #hint) { opacity: 0.3; }
 body.tutoring:not(.tut-card-action) #roll:is([data-state="idle"], [data-state="history"]):not([data-tut]) { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { [data-tut], #tut-next { animation: none; } }
 
+/* ---- Onboarding tour (tour.js) ---- */
+dialog.tour {
+  position: fixed; margin: 0; width: 260px; max-width: calc(100vw - 16px); overflow: visible;
+  padding: 12px 14px; border-color: var(--accent); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); font-size: 0.95rem;
+}
+dialog.tour::backdrop { background: transparent; }
+dialog.tour::before {
+  content: ""; position: absolute; top: -7px; left: calc(var(--arrow) - 7px); width: 12px; height: 12px;
+  background: inherit; border: solid var(--accent); border-width: 1px 0 0 1px; transform: rotate(45deg);
+}
+.tour h2 { margin: 0; color: var(--accent); font-size: 1rem; }
+.tour p { margin: 4px 0 10px; }
+.tour div { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 0.8rem; }
+/* Kept inside the button's edges, clear of the bar along the top of the screen. */
+.tour-target { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 50%; }
+#stats-btn.tour-target, #rules-btn.tour-target, #train.tour-target { color: var(--accent); }
+body :is(#board, #slot, #hint) { transition: opacity 0.2s; }
+body.touring :is(#board, #slot, #hint) { opacity: 0.3; }
+
 /* Gesture hints: a fingertip that presses and holds (its ring filling), or swipes across. */
 #tut-gesture { position: fixed; z-index: 20; pointer-events: none; transition: opacity 0.15s; }
 #tut-gesture.touching { opacity: 0; }
