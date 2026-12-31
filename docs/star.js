@@ -97,8 +97,9 @@ export function cancelStar() {
   end?.(false);
 }
 
-// Flies from the star at `from`, over the middle of `board`, into the `home` button. Resolves true when
-// it lands (a tap skips straight there) and false if it was cancelled.
+// Flies from the star at `from`, over the middle of `board`, into the `home` button. Nothing can cut it
+// short: until it lands, its layer takes every tap and the page underneath is inert, so the keyboard
+// can't press Play again either. Resolves true when it lands and false if it was cancelled.
 export function flyStar({ from, board, home, delay, onLiftoff }) {
   cancelStar();
   const layer = document.createElement("div");
@@ -108,6 +109,8 @@ export function flyStar({ from, board, home, delay, onLiftoff }) {
     + `<p class="star-caption">Perfect game!</p>`;
   document.body.append(layer);
   const [halo, body, caption] = layer.children;
+  const page = document.querySelectorAll("body > header, body > main");
+  page.forEach((el) => { el.inert = true; });
   const star = body.querySelector("svg");
   const size = body.offsetWidth;
   const running = [];
@@ -122,14 +125,13 @@ export function flyStar({ from, board, home, delay, onLiftoff }) {
       clearTimeout(timer);
       running.forEach((a) => a.cancel());
       layer.remove();
+      page.forEach((el) => { el.inert = false; });
       if (landed) {
-        onLiftoff(); // a skip during the wait still takes the star off the chip
+        onLiftoff(); // even if the show never started, the star leaves the chip
         if (!still.matches) plop(home);
       }
       resolve(landed);
     };
-    layer.addEventListener("click", () => finish(true));
-
     const play = (el, frames, options) => {
       const animation = el.animate(frames, { fill: "both", ...options });
       running.push(animation);
@@ -215,7 +217,8 @@ export function flyStar({ from, board, home, delay, onLiftoff }) {
       finish(true);
     }
 
-    timer = setTimeout(() => (still.matches ? showStill() : show()).catch(() => {}), delay); // a cancelled animation rejects
+    // A show that fails must still unlock the page. (After a cancel, which also rejects, this does nothing.)
+    timer = setTimeout(() => (still.matches ? showStill() : show()).catch(() => finish(true)), delay);
   });
 }
 

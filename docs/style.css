@@ -30,9 +30,15 @@ header {
    the board sits at one height. A short screen gives the room up rather than scroll: the sum is the page's
    fixed heights, then the two rows of tiles and the big button. */
 body:not(.tutoring) header {
-  margin-bottom: clamp(0px, calc(100dvh - env(safe-area-inset-top) - 385px
+  margin-bottom: clamp(0px, calc(100dvh - var(--reserve) - env(safe-area-inset-top) - 385px
     - 2 * clamp(72px, 14vw, 96px) - clamp(64px, 15vw, 90px)), 104px);
 }
+/* An iOS home screen app has no browser toolbars, so its page is taller than Safari's and everything
+   centred in it would sit lower. It keeps their room empty at the bottom (about what Safari's toolbar and
+   the home indicator take), giving it up first when the screen is short. */
+:root { --reserve: 0px; }
+:root.standalone { --reserve: calc(env(safe-area-inset-bottom) + 96px); }
+.standalone body::after { content: ""; flex: 0 1 var(--reserve); }
 h1 { color: var(--accent); margin: 0; font-size: 1.3rem; text-align: center; }
 /* The title stays centered; the version chip hangs off its right edge. */
 .title { grid-column: 2; position: relative; justify-self: center; }
@@ -132,7 +138,7 @@ button.share-win svg { width: 36px; fill: none; stroke: currentColor; stroke-wid
 /* ---- The perfect-game star (star.js) ---- */
 .star-mark { display: inline-block; width: 14px; margin-left: 6px; vertical-align: -2px; }
 .star-mark svg { display: block; width: 14px; height: 14px; overflow: visible; fill: var(--accent); }
-.star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+.star-flight { position: fixed; inset: 0; z-index: 10; overflow: hidden; touch-action: none; }
 .star-body { position: absolute; left: 0; top: 0; width: 120px; height: 120px; visibility: hidden; }
 .star-body svg { position: relative; width: 100%; height: 100%; overflow: visible; fill: var(--accent); }
 .star-caption {
@@ -243,6 +249,7 @@ dialog button { min-height: 44px; }
 .stat .value { font-size: 1.4rem; font-weight: 700; line-height: 1.3; }
 .stat .note { font-size: 0.75rem; color: #a9b2c6; }
 .stat.gold .value { color: var(--accent); }
+.stat.purple .value { color: #b79cff; }
 #stats-numbers .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .stat .watch { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 .cal-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }

@@ -37,15 +37,15 @@ export function createStatsView({ watch, sync }) {
   let stats = null;
   let month = null; // the first of the month on show
 
-  function tile(label, value, note, gold = false) {
-    const box = el("div", `stat${gold ? " gold" : ""}`);
+  function tile(label, value, note, color = "") {
+    const box = el("div", `stat ${color}`.trim());
     box.append(el("dt", "", label), el("dd", "value", value), el("dd", "note", note));
     return box;
   }
 
   function showStreaks() {
     const box = (label, { current, best }, gold) =>
-      tile(label, plural(current, "day"), `Best: ${best}`, gold);
+      tile(label, plural(current, "day"), `Best: ${best}`, gold ? "gold" : "");
     $("stats-streaks").replaceChildren(
       box("Play streak", stats.playedStreak, false),
       box("Shut streak", stats.shutStreak, true),
@@ -101,8 +101,8 @@ export function createStatsView({ watch, sync }) {
     $("stats-numbers").replaceChildren(
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`),
       tile("Shut rate", wins ? `1 in ${Math.round(games / wins)}` : none, `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`),
-      tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", true),
-      tile("Perfect games", String(perfectGames), "Every move was optimal"),
+      tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", "purple"),
+      tile("Perfect games", String(perfectGames), "Every move was optimal", "gold"),
       tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Win chance points lost per move"),
       tile("Most in a day", bestDay ? String(bestDay.wins) : none,
         bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut"),

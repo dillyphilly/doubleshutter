@@ -3,9 +3,9 @@ import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
-import { createStatsView } from "./statsview.js?v=2";
+import { createStatsView } from "./statsview.js?v=3";
 import { createSync } from "./sync.js?v=1";
-import { cancelStar, createStarMark, flyStar } from "./star.js?v=5";
+import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
