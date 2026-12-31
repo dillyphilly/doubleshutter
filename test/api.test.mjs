@@ -1,38 +1,17 @@
 // The API against a real SQLite database, with a stand-in for Google. Run with: node --test
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.js";
+import { d1, migrate } from "../dev/d1.mjs";
 
 const ORIGIN = "https://doubleshutter.io";
 let env, sqlite, google;
 
-// The parts of D1's interface that the Worker uses.
-function d1(db) {
-  const prepare = (sql) => {
-    let args = [];
-    const statement = {
-      bind(...values) { args = values; return statement; },
-      async first() { return db.prepare(sql).get(...args) ?? null; },
-      async all() { return { results: db.prepare(sql).all(...args) }; },
-      async run() { return db.prepare(sql).run(...args); },
-    };
-    return statement;
-  };
-  return {
-    prepare,
-    async batch(statements) {
-      db.exec("BEGIN");
-      try { for (const s of statements) await s.run(); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
-    },
-  };
-}
-
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  sqlite.exec(readFileSync(new URL("../migrations/0001_accounts_and_games.sql", import.meta.url), "utf8"));
+  migrate(sqlite);
   env = { DB: d1(sqlite), GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" };
   google = { claims: {}, status: 200, sent: null };
   globalThis.fetch = async (to, { body }) => {
@@ -82,7 +61,7 @@ test("signing in, and coming back later as the same person", async () => {
 
   const again = await signIn({ email: "new@example.com" });
   const later = await (await call("/api/me", { cookie: again.cookie })).json();
-  assert.deepEqual(later.user, { id: user.id, email: "new@example.com" });
+  assert.deepEqual(later.user, { id: user.id, email: "new@example.com", name: null });
 });
 
 test("the session token itself isn't stored", async () => {
@@ -181,4 +160,115 @@ test("signing out ends only that session; deleting the account removes everythin
     assert.equal(sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n, 1, table);
   }
   assert.equal((await list(other.cookie)).games.length, 1);
+});
+
+// ---- Friends ---------------------------------------------------------------
+const put = (path, cookie, body) => call(path, { method: "PUT", cookie, body });
+const post = (path, cookie, body = {}) => call(path, { method: "POST", cookie, body });
+const friendsOf = async (cookie) => (await (await call("/api/friends", { cookie })).json()).friends;
+const invite = async (cookie) => (await (await post("/api/invites", cookie)).json()).token;
+
+async function person(name) {
+  const { cookie } = await signIn({ sub: name, email: `${name}@example.com` });
+  assert.equal((await put("/api/me", cookie, { name })).status, 200);
+  const { user } = await (await call("/api/me", { cookie })).json();
+  return { cookie, id: user.id };
+}
+async function pair() {
+  const ana = await person("Ana"), ben = await person("Ben");
+  assert.equal((await post("/api/invites/accept", ben.cookie, { token: await invite(ana.cookie) })).status, 200);
+  return { ana, ben };
+}
+const packed = (extra = {}) => ({
+  v: 1, games: 3, wins: 1, moves: 9, distance: 0.2, perfectGames: 1, perfectWins: 0,
+  days: { "2027-01-01": [2, 1] }, comeback: { id: "game-000-a1", low: 0.01, lowAt: 3 }, ...extra,
+});
+
+test("an invite makes both people friends, showing names and stats but no email", async () => {
+  const { ana, ben } = await pair();
+  assert.equal((await put("/api/stats", ana.cookie, { stats: packed({ junk: 1 }) })).status, 200);
+  assert.deepEqual(await friendsOf(ben.cookie), [{ id: ana.id, name: "Ana", stats: packed() }]);
+  assert.deepEqual(await friendsOf(ana.cookie), [{ id: ben.id, name: "Ben", stats: null }]);
+  assert.deepEqual(await friendsOf((await person("Cal")).cookie), []);
+});
+
+test("looking at an invite", async () => {
+  const ana = await person("Ana"), ben = await person("Ben");
+  const token = await invite(ana.cookie);
+  const look = async (cookie) => (await post("/api/invites/look", cookie, { token })).json();
+  assert.deepEqual(await look(), { name: "Ana", own: false, friends: false });
+  assert.deepEqual(await look(ana.cookie), { name: "Ana", own: true, friends: false });
+  assert.equal((await post("/api/invites/accept", ana.cookie, { token })).status, 400);
+  await post("/api/invites/accept", ben.cookie, { token });
+  assert.equal((await post("/api/invites/accept", ben.cookie, { token })).status, 200); // twice does no harm
+  assert.deepEqual(await look(ben.cookie), { name: "Ana", own: false, friends: true });
+  assert.ok(!JSON.stringify(sqlite.prepare("SELECT * FROM invites").all()).includes(token));
+  sqlite.exec("UPDATE invites SET expires = 1");
+  for (const t of [token, "nope", null]) {
+    assert.equal((await post("/api/invites/look", ben.cookie, { token: t })).status, 404);
+    assert.equal((await post("/api/invites/accept", ben.cookie, { token: t })).status, 404);
+  }
+});
+
+test("only the newest ten invites work", async () => {
+  const { cookie } = await person("Ana");
+  const tokens = [];
+  for (let i = 0; i < 11; i++) tokens.push(await invite(cookie));
+  const status = async (token) => (await post("/api/invites/look", cookie, { token })).status;
+  assert.deepEqual([await status(tokens[0]), await status(tokens[1]), await status(tokens[10])], [404, 200, 200]);
+});
+
+test("removing a friend works both ways and cancels the remover's invites", async () => {
+  const { ana, ben } = await pair();
+  const token = await invite(ana.cookie);
+  assert.equal((await call(`/api/friends/${ben.id}`, { method: "DELETE", cookie: ana.cookie })).status, 200);
+  assert.deepEqual([await friendsOf(ana.cookie), await friendsOf(ben.cookie)], [[], []]);
+  assert.equal((await post("/api/invites/accept", ben.cookie, { token })).status, 404);
+});
+
+test("friends can watch the best comeback, and no other game", async () => {
+  const { ana, ben } = await pair();
+  const cal = await person("Cal");
+  await send(ana.cookie, [game("a1"), game("a2")]);
+  const watch = (who) => call(`/api/friends/${ana.id}/comeback`, { cookie: who.cookie });
+  assert.equal((await watch(ben)).status, 404); // no stats yet
+  await put("/api/stats", ana.cookie, { stats: packed() });
+  assert.deepEqual(await (await watch(ben)).json(), { game: game("a1"), lowAt: 3 });
+  assert.equal((await watch(cal)).status, 404);
+  assert.equal((await call(`/api/friends/${ana.id}/comeback`)).status, 401);
+});
+
+test("friends need a name, and an account", async () => {
+  const { cookie } = await signIn();
+  assert.equal((await post("/api/invites", cookie)).status, 409);
+  assert.equal((await post("/api/invites/accept", cookie, { token: "x" })).status, 409);
+  for (const name of ["", "  ", "\u200b\u202e", "\u200d", "x".repeat(21), 5, null]) {
+    assert.equal((await put("/api/me", cookie, { name })).status, 400, JSON.stringify(name));
+  }
+  const named = async (name) => (await (await put("/api/me", cookie, { name })).json()).name;
+  assert.equal(await named("  Zoë \n\u202e B "), "Zoë B");
+  assert.equal(await named("👩‍🚀"), "👩‍🚀");
+  for (const path of ["/api/friends", "/api/invites", "/api/invites/accept", "/api/stats"]) {
+    const method = path === "/api/friends" ? "GET" : path === "/api/stats" ? "PUT" : "POST";
+    assert.equal((await call(path, { method })).status, 401, path);
+  }
+});
+
+test("stats that can't be right are refused", async () => {
+  const { cookie } = await person("Ana");
+  for (const bad of [
+    null, { v: 2 }, { wins: 4 }, { wins: 2 }, { distance: 10 }, { distance: "0" }, { games: 1.5 }, { perfectWins: 2 },
+    { days: { "2027-02-30": [2, 1] } }, { days: { "2027-01-01": [1, 2] } }, { days: { "2027-01-01": [9, 1] } },
+    { comeback: null }, { comeback: { id: "x", low: 2, lowAt: 1 } }, { days: null },
+  ]) {
+    assert.equal((await put("/api/stats", cookie, { stats: bad && packed(bad) })).status, 400, JSON.stringify(bad));
+  }
+});
+
+test("deleting an account takes it off friends' lists", async () => {
+  const { ana, ben } = await pair();
+  await invite(ana.cookie);
+  assert.equal((await call("/api/me", { method: "DELETE", cookie: ana.cookie })).status, 200);
+  assert.deepEqual(await friendsOf(ben.cookie), []);
+  for (const table of ["friends", "invites"]) assert.equal(sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n, 0);
 });

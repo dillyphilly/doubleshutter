@@ -17,6 +17,7 @@
 - **No account needed.** Your games, settings and lesson progress are saved in your browser. A game
   in progress is still there when you come back.
 - **Optional Google sign-in** keeps your games and stats safe and in step across your devices.
+- **Friends** join by invite link, and compare stats on a leaderboard.
 
 To keep it on your phone, open the site and use **Add to Home Screen**. It needs an internet
 connection to load.
@@ -52,6 +53,15 @@ and the dice stay the same.
 - A day counts toward the **play streak** once you finish a game, and toward the **shut streak** if you
   win one.
 - Restarting a game partway counts it as a loss. Training games are saved but not counted.
+
+### Friends
+
+- Sign in, open the stats and choose **Friends**. You pick a name; friends never see your email.
+- An **invite link** works for 7 days, for anyone who has it, and they have to accept. Removing a friend
+  removes you from each other's lists and cancels your links.
+- The **leaderboard** ranks you and your friends by one stat at a time. Distance from optimal and shut rate
+  need 10 games. Tap a friend for their stats and calendar, and to watch their best comeback.
+- Each player's own browser works out the stats that friends see, so someone determined could fake them.
 
 ## Development
 
@@ -91,6 +101,16 @@ npx wrangler d1 migrations apply DB --local
 ```bash
 npx wrangler dev
 ```
+
+### Try friends with made-up data
+
+```bash
+node dev/demo.mjs
+```
+
+This runs the game with accounts, sample friends and a stand-in for Google at http://localhost:8100, and
+prints an address for a phone on the same Wi-Fi. Nothing is kept after it stops. To answer an invite, open
+the link in a private window and sign in as someone new.
 
 ### Test on a phone
 
@@ -182,7 +202,9 @@ Pages turned on.
 | `docs/statsview.js` | Stats screen, calendar and account controls |
 | `docs/sync.js` | Signing in and syncing games |
 | `docs/privacy.html` | Privacy policy |
-| `src/` | The API: Google sign-in and stored games |
+| `docs/leaderboard.js` | What friends can compare and how they rank, with no UI code |
+| `docs/friendsview.js` | Friends screen: names, invites and the leaderboard |
+| `src/` | The API: Google sign-in, stored games and friends |
 | `migrations/` | Database tables |
 | `docs/tutorial.js` | Guided lessons |
 | `docs/celebrate.js` | Win card, confetti and sharing |
@@ -190,6 +212,7 @@ Pages turned on.
 | `docs/gifs/` | Celebration GIFs (listed in `celebrate.js`) |
 | `docs/icons/`, `docs/manifest.webmanifest` | Favicon and home screen icons |
 | `test/` | Tests for the stats and the API |
+| `dev/` | Demo with made-up friends, and the database stand-in it shares with the tests |
 | `serve.py` | Local test server for phones |
 | `wrangler.jsonc` | Cloudflare deployment settings |
 

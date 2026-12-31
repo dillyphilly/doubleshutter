@@ -4,7 +4,8 @@
 const GAMES = "ds-games"; // finished and abandoned games, oldest first
 const CURRENT = "ds-current"; // the game being played, so closing the page doesn't lose it
 
-const ACCOUNT = "ds-account"; // who is signed in: { id, email, after }, `after` being how far we've synced
+const ACCOUNT = "ds-account"; // who is signed in: { id, email, name, after, published }.
+// `after` is how far we've synced, and `published` whether friends have the latest stats (sync.js).
 
 /** Keys that hold the player's history and account rather than settings. */
 export const HISTORY_KEYS = [GAMES, CURRENT, ACCOUNT];

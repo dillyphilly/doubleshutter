@@ -115,7 +115,6 @@ export function summarize(games, today = localDay()) {
   const s = {
     games: 0, wins: 0, moves: 0, distance: 0, perfectGames: 0, perfectWins: 0,
     comeback: null, // { game, low, lowAt } for the win that came from the lowest chance
-    bestDay: null, // { day, wins }
     days: new Map(), // day -> { played, wins }, counting finished games
   };
   for (const game of games) {
@@ -139,9 +138,33 @@ export function summarize(games, today = localDay()) {
     day.wins += 1;
     if (a.perfect) s.perfectWins += 1;
     if (!s.comeback || a.low < s.comeback.low) s.comeback = { game, low: a.low, lowAt: a.lowAt };
-    if (!s.bestDay || day.wins > s.bestDay.wins) s.bestDay = { day: game.day, wins: day.wins };
+  }
+  return addDays(s, today);
+}
+
+// What follows from the days alone: the best one and the streaks.
+function addDays(s, today) {
+  s.bestDay = null; // { day, wins }
+  for (const day of [...s.days.keys()].sort()) {
+    const { wins } = s.days.get(day);
+    if (wins > (s.bestDay?.wins ?? 0)) s.bestDay = { day, wins };
   }
   s.playedStreak = streak(s.days.keys(), today);
   s.shutStreak = streak([...s.days].filter(([, d]) => d.wins).map(([day]) => day), today);
   return s;
 }
+
+// ---- Sharing with friends --------------------------------------------------
+/** Stats as they are sent to friends: the totals and days, with the id of the best comeback but no games. */
+export function pack({ games, wins, moves, distance, perfectGames, perfectWins, days, comeback }) {
+  return {
+    v: 1, games, wins, moves, distance, perfectGames, perfectWins,
+    days: Object.fromEntries([...days].map(([day, { played, wins: shut }]) => [day, [played, shut]])),
+    comeback: comeback && { id: comeback.game.id, low: comeback.low, lowAt: comeback.lowAt },
+  };
+}
+
+/** A friend's stats as `summarize` gives the player's own, except that the comeback has no `game`. */
+export const unpack = (packed, today = localDay()) => addDays({
+  ...packed, days: new Map(Object.entries(packed.days).map(([day, [played, wins]]) => [day, { played, wins }])),
+}, today);

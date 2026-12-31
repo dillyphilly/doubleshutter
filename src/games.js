@@ -3,7 +3,7 @@
 import { playTurns } from "../docs/stats.js";
 
 const isTime = (n) => Number.isSafeInteger(n) && n > 0;
-const isDay = (day) => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day) &&
+export const isDay = (day) => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day) &&
   new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) === day;
 
 /** A copy with only the fields we keep, or null if it isn't a game that follows the rules. */

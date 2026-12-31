@@ -1,20 +1,16 @@
-// The stats screen: streaks, a calendar of the days played, and lifetime numbers.
+// The stats screen: streaks, a calendar of the days played, and lifetime numbers, for the player or for
+// one of their friends. The Friends side is in friendsview.js.
 
-import { summarize, localDay } from "./stats.js?v=2";
-import { loadGames } from "./store.js?v=2";
+import { summarize, localDay } from "./stats.js?v=3";
+import { loadGames } from "./store.js?v=3";
+import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
+import { createFriendsView } from "./friendsview.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
 
-/** A distance as points of win chance. A real but tiny loss never reads as zero. */
-export function fmtPoints(distance, digits = 1) {
-  const text = (distance * 100).toFixed(digits);
-  return distance > 0 && Number(text) === 0 ? `<${(10 ** -digits).toFixed(digits)}` : text;
-}
-
 const dateOf = (day) => new Date(`${day}T12:00:00`);
 const fmtDay = (day, options) => dateOf(day).toLocaleDateString(undefined, options);
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function el(tag, className, text = "") {
   const node = document.createElement(tag);
@@ -34,7 +30,11 @@ const STATUS = {
  */
 export function createStatsView({ watch, sync }) {
   const dialog = $("stats");
-  let stats = null;
+  let own = null; // the player's stats
+  let stats = null; // the ones on show
+  let side = "you"; // or "friends"
+  let friend = null; // the friend whose stats are on show, { id, name, stats }
+  let lastStatus = null; // of syncing
   let month = null; // the first of the month on show
 
   function tile(label, value, note, gold = false) {
@@ -85,14 +85,25 @@ export function createStatsView({ watch, sync }) {
   function showNumbers() {
     const { games, wins, moves, distance, perfectGames, perfectWins, comeback, bestDay } = stats;
     const none = "–";
-    const comebackTile = tile("Best comeback", comeback ? `${(comeback.low * 100).toFixed(1)}%` : none,
-      comeback ? "Lowest win chance in a win" : "Win a game to set one");
+    const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
+      comeback ? "Lowest win chance in a win" : friend ? "No wins yet" : "Win a game to set one");
     if (comeback) {
       const button = el("button", "watch", "Watch");
       button.type = "button";
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
+        let { game, lowAt } = comeback;
+        if (friend) {
+          const from = friend;
+          button.disabled = true;
+          try { ({ game, lowAt } = await friends.comeback(from)); } catch {
+            button.disabled = false;
+            if (friend === from) $("friend-detail-problem").textContent = "Couldn’t load this game. Please try again.";
+            return;
+          }
+          if (!dialog.open || friend !== from) return; // the player has moved on
+        }
         dialog.close();
-        watch(comeback.game, comeback.lowAt);
+        watch(game, lowAt);
       });
       const cell = el("dd", "");
       cell.append(button);
@@ -100,7 +111,7 @@ export function createStatsView({ watch, sync }) {
     }
     $("stats-numbers").replaceChildren(
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`),
-      tile("Shut rate", wins ? `1 in ${Math.round(games / wins)}` : none, `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`),
+      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`),
       tile("Perfect wins", String(perfectWins), "Perfect game and a shut box", true),
       tile("Perfect games", String(perfectGames), "Every move was optimal"),
       tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Win chance points lost per move"),
@@ -160,11 +171,94 @@ export function createStatsView({ watch, sync }) {
   // Everything that depends on the saved games or the account. The month on show stays put.
   function refresh() {
     if (!dialog.open) return;
-    stats = summarize(loadGames());
-    showStreaks();
-    showMonth();
-    showNumbers();
-    showAccount();
+    own = summarize(loadGames());
+    show();
+  }
+
+  function show() {
+    const { account, available } = sync.state;
+    // A plain file server has no accounts, so no friends. An invite shows before the server has answered.
+    const social = !!account || available || friends.waiting;
+    const list = social && side === "friends" && !friend;
+    $("stats-title").textContent = friend ? friend.name : "Stats";
+    $("stats-back").hidden = !friend;
+    $("stats-tabs").hidden = !social || !!friend;
+    for (const name of ["you", "friends"]) $(`tab-${name}`).setAttribute("aria-pressed", String(side === name));
+    $("friends").hidden = !list;
+    $("stats-body").hidden = list;
+    $("stats-own").hidden = !!friend;
+    $("friend-detail").hidden = !friend;
+    if (list) return friends.show();
+    stats = friend ? friend.stats : own;
+    $("friend-empty").hidden = !!stats;
+    $("friend-empty").textContent = friend ? `${friend.name} hasn’t shared any games yet.` : "";
+    $("stats-shown").hidden = !stats;
+    if (stats) {
+      showStreaks();
+      showMonth();
+      showNumbers();
+    }
+    if (!friend) showAccount();
+  }
+
+  // ---- Friends ---------------------------------------------------------------
+  const friends = createFriendsView({
+    sync,
+    ownStats: () => own,
+    openFriend(person) {
+      if (person) friend = person;
+      else side = "you";
+      enter();
+    },
+  });
+
+  const thisMonth = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+  // Moves to another part of the screen.
+  function enter({ keepScroll = 0 } = {}) {
+    month = thisMonth();
+    $("friend-detail-problem").textContent = "";
+    askRemove(false);
+    show();
+    card.scrollTop = keepScroll;
+  }
+  const card = dialog.querySelector(".card");
+
+  function askRemove(on) {
+    $("friend-remove").hidden = on;
+    $("friend-remove-confirm").hidden = !on;
+    if (on) {
+      $("friend-remove-question").textContent =
+        `Remove ${friend.name}? You’ll disappear from each other’s lists, and your invite links will stop working.`;
+      $("friend-remove-no").focus();
+    }
+  }
+  $("friend-remove").addEventListener("click", () => askRemove(true));
+  $("friend-remove-no").addEventListener("click", () => { askRemove(false); $("friend-remove").focus(); });
+  $("friend-remove-yes").addEventListener("click", async () => {
+    const leaving = friend;
+    $("friend-remove-yes").disabled = true;
+    try {
+      await friends.remove(leaving);
+      if (friend === leaving) { friend = null; enter(); }
+    } catch {
+      $("friend-detail-problem").textContent = `Couldn’t remove ${leaving.name}. Check your connection and try again.`;
+    }
+    $("friend-remove-yes").disabled = false;
+  });
+  $("stats-back").addEventListener("click", () => {
+    friend = null;
+    enter();
+    $("tab-friends").focus();
+  });
+  for (const name of ["you", "friends"]) {
+    $(`tab-${name}`).addEventListener("click", () => {
+      if (side === name) return;
+      side = name;
+      friends.reset();
+      enter();
+      if (name === "friends") friends.load();
+    });
   }
 
   const turnMonth = (by) => {
@@ -177,17 +271,31 @@ export function createStatsView({ watch, sync }) {
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // outside the card
 
   return {
-    refresh,
-    /** `saved` is false when this browser couldn't store the latest game; `message` is about signing in. */
+    /** The account or the saved games have changed. */
+    refresh() {
+      // An invite waits for the server to say who is signed in, which also decides whether to offer signing in.
+      const { status } = sync.state;
+      if (dialog.open && side === "friends" && status !== lastStatus && status !== "syncing") friends.load();
+      lastStatus = status;
+      refresh();
+    },
+    /** Takes an invite from the page's address. Returns whether there was one. */
+    receiveInvite: () => friends.receive(),
+    /**
+     * `saved` is false when this browser couldn't store the latest game; `message` is about signing in.
+     * An unanswered invite opens the Friends side.
+     */
     open(saved, message = "") {
-      const now = new Date();
-      month = new Date(now.getFullYear(), now.getMonth(), 1);
       asking = null;
       problem = message;
+      friend = null;
+      friends.reset();
+      side = friends.waiting && !message ? "friends" : "you";
       $("stats-unsaved").hidden = saved;
-      dialog.showModal();
-      refresh();
-      dialog.querySelector(".card").scrollTop = 0;
+      if (!dialog.open) dialog.showModal();
+      own = summarize(loadGames());
+      enter();
+      if (side === "friends") friends.load();
     },
   };
 }

@@ -1,9 +1,13 @@
-// The API: Google sign-in and syncing saved games. Everything outside /api/ is a static file.
+// The API: Google sign-in, syncing saved games, and friends (friends.js). Everything outside /api/ is a static file.
 //
 // Needs the D1 binding DB, and the secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Without the
 // secrets the game still works, and offers no sign-in.
 
 import { cleanGame } from "./games.js";
+import {
+  acceptInvite, createInvite, friendComeback, listFriends, lookAtInvite, removeFriend, setName, setStats,
+} from "./friends.js";
+import { HEADERS, HttpError, json, randomToken, readJson, sha256 } from "./http.js";
 
 const SESSION_COOKIE = "ds_session";
 const SESSION_DAYS = 365;
@@ -27,11 +31,7 @@ export default {
   },
 };
 
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
-
-function route(request, env, url) {
+async function route(request, env, url) {
   const { method } = request;
   // Browsers send Origin with every request that changes something: refuse other sites' pages.
   if (method !== "GET" && request.headers.get("Origin") !== url.origin) throw new HttpError(403, "Wrong origin.");
@@ -43,19 +43,20 @@ function route(request, env, url) {
     case "POST /api/auth/signout": return signOut(request, env, url);
     case "GET /api/games": return listGames(request, env, url);
     case "POST /api/games": return addGames(request, env);
-    default: throw new HttpError(404, "Not found.");
+    case "PUT /api/me": return setName(request, env, await requireUser(request, env));
+    case "PUT /api/stats": return setStats(request, env, await requireUser(request, env));
+    case "GET /api/friends": return listFriends(env, await requireUser(request, env));
+    case "POST /api/invites": return createInvite(env, await requireUser(request, env));
+    case "POST /api/invites/look": return lookAtInvite(request, env, await currentUser(request, env));
+    case "POST /api/invites/accept": return acceptInvite(request, env, await requireUser(request, env));
   }
+  const [, friendId, comeback] = url.pathname.match(/^\/api\/friends\/([\w-]+)(\/comeback)?$/) ?? [];
+  if (friendId && method === "GET" && comeback) return friendComeback(env, await requireUser(request, env), friendId);
+  if (friendId && method === "DELETE" && !comeback) return removeFriend(env, await requireUser(request, env), friendId);
+  throw new HttpError(404, "Not found.");
 }
 
 // ---- Helpers ---------------------------------------------------------------
-const HEADERS = { "Cache-Control": "no-store" };
-
-const json = (body, status = 200, cookies = []) => {
-  const response = Response.json(body, { status, headers: HEADERS });
-  for (const c of cookies) response.headers.append("Set-Cookie", c);
-  return response;
-};
-
 const redirect = (to, cookies) => {
   const response = new Response(null, { status: 302, headers: { ...HEADERS, Location: String(to) } });
   for (const c of cookies) response.headers.append("Set-Cookie", c);
@@ -75,23 +76,17 @@ function readCookie(request, name) {
   return null;
 }
 
-const base64url = (bytes) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-const randomToken = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-const sha256 = async (text) =>
-  base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
-
 // ---- Sessions --------------------------------------------------------------
 const sessionCookie = (url, token) =>
   cookie(url, SESSION_COOKIE, token, { seconds: token ? SESSION_DAYS * 86400 : 0 });
 
-/** The signed-in user, or null: { id, email, token, hash, expires }. */
+/** The signed-in user, or null: { id, email, name, token, hash, expires }. */
 async function currentUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const hash = await sha256(token);
   const row = await env.DB.prepare(
-    "SELECT u.id, u.email, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?",
+    "SELECT u.id, u.email, u.name, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?",
   ).bind(hash, Date.now()).first();
   return row && { ...row, token, hash };
 }
@@ -112,7 +107,7 @@ async function me(request, env, url) {
     cookies.push(sessionCookie(url, user.token));
   }
   return json({
-    user: user && { id: user.id, email: user.email },
+    user: user && { id: user.id, email: user.email, name: user.name },
     signIn: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   }, 200, cookies);
 }
@@ -126,6 +121,8 @@ async function signOut(request, env, url) {
 async function deleteAccount(request, env, url) {
   const { id } = await requireUser(request, env);
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1").bind(id),
+    env.DB.prepare("DELETE FROM invites WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM games WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
@@ -221,10 +218,7 @@ async function listGames(request, env, url) {
 /** Saves games. Ones that break the rules are refused by id, without failing the rest. */
 async function addGames(request, env) {
   const { id } = await requireUser(request, env);
-  const text = await request.text();
-  if (text.length > UPLOAD_BYTES) throw new HttpError(413, "Too much at once.");
-  let games;
-  try { ({ games } = JSON.parse(text)); } catch { /* handled below */ }
+  const { games } = await readJson(request, UPLOAD_BYTES);
   if (!Array.isArray(games) || games.length > UPLOAD_MAX) throw new HttpError(400, "Expected a list of games.");
 
   const refused = [];

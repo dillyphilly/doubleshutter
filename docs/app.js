@@ -1,10 +1,10 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
-import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=2";
-import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=2";
-import { createStatsView } from "./statsview.js?v=2";
-import { createSync } from "./sync.js?v=1";
+import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=3";
+import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
+import { createStatsView } from "./statsview.js?v=3";
+import { createSync } from "./sync.js?v=2";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=5";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
@@ -1493,14 +1493,20 @@ resumeGame();
 
 // Sync on arrival, when the connection returns, and on coming back to the page, where another device
 // may have played since.
+const invited = statsView.receiveInvite();
 sync.sync();
 window.addEventListener("online", () => sync.sync());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sync.changed(); });
-// Back from Google: show how it went.
+// Back from Google, show how it went. An invite shows who sent it.
 const signedIn = new URLSearchParams(location.search).get("signin");
-if (signedIn) {
-  window.history.replaceState(null, "", location.pathname);
-  statsView.open(savedOk, signedIn === "failed" ? "Signing in didn’t work. Please try again." : "");
-}
-// First visit: start the guided game. Anyone who has already seen the rules isn't interrupted.
-if (!seen("ds-seen-rules")) tutorial.start("basics", () => markSeen("ds-seen-rules"));
+if (signedIn) window.history.replaceState(null, "", location.pathname);
+if (signedIn || invited) statsView.open(savedOk, signedIn === "failed" ? "Signing in didn’t work. Please try again." : "");
+// An invite opened while the game is already on screen. During a lesson it waits for the stats button.
+window.addEventListener("hashchange", () => { if (statsView.receiveInvite() && !tutorial.active) statsView.open(savedOk); });
+// First visit: start the guided game, once any invite is dealt with. Anyone who has already seen the rules
+// isn't interrupted.
+const welcome = () => {
+  if (!seen("ds-seen-rules") && !replaying) tutorial.start("basics", () => markSeen("ds-seen-rules"));
+};
+if ($("stats").open) $("stats").addEventListener("close", welcome, { once: true });
+else welcome();
