@@ -41,7 +41,7 @@ export function createStatsTour({ dialog, social, named, goTo }) {
   };
   const allSteps = () => [
     { side: "you", target: () => $("stats-numbers"),
-      text: () => "Your nine numbers. Gold is perfect games, purple is perfect wins and green is shutting the box." },
+      text: () => "Your nine numbers. Gold is perfect games, purple is shutting the box. Tap one to see it over time." },
     { side: "you", target: () => $("stats-numbers").children[5],
       text: () => "Once you’ve won, tap Best comeback to watch that game again." },
     { side: "you", target: () => $("cal-days").parentElement,

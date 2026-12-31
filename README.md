@@ -15,7 +15,8 @@
   on weaker moves, and undo and redo. It has its own lesson.
 - **Win card** with a celebration GIF and a share button.
 - **Stats** from the chart button: the same nine numbers friends compare, with a calendar of the days you played,
-  distance from optimal play, and your best comeback, which you can watch again.
+  distance from optimal play, and your best comeback, which you can watch again. Tap any other number to
+  see it over time.
 - **No account needed.** Your games, settings and lesson progress are saved in your browser. A game
   in progress is still there when you come back.
 - **Optional Google sign-in** keeps your games and stats safe and in step across your devices.
@@ -203,6 +204,7 @@ Pages turned on.
 | `docs/game.js` | Rules, dice, move search and win chances, with no UI code |
 | `docs/stats.js` | Saved game format, replaying and stats, with no UI code |
 | `docs/store.js` | Saving games in the browser |
+| `docs/statsgraph.js` | The graph of one stat over time |
 | `docs/statsview.js` | Stats screen, calendar and account controls |
 | `docs/sync.js` | Signing in and syncing games |
 | `docs/privacy.html` | Privacy policy |

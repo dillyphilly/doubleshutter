@@ -110,6 +110,60 @@ export function streak(days, today) {
 // ---- Totals ----------------------------------------------------------------
 const analyses = new Map(); // by game id: a counted game never changes once saved
 
+// The analysis of a game that counts towards the stats, or null for one that doesn't.
+function counted(game) {
+  if (game.training) return null;
+  let a = analyses.get(game.id);
+  if (a === undefined) {
+    try { a = analyze(game.turns); } catch { a = null; } // damaged: skip this game, keep the rest
+    analyses.set(game.id, a);
+  }
+  return a;
+}
+
+/**
+ * The stats as they stood at the end of each calendar day, from the first game to `today`: running
+ * totals and streaks, and `dayWins`, the boxes shut on that day alone. The last entry matches
+ * `summarize`.
+ */
+export function timeline(games, today = localDay()) {
+  const byDay = new Map();
+  for (const game of games) {
+    const a = counted(game);
+    if (!a) continue;
+    if (!byDay.has(game.day)) byDay.set(game.day, []);
+    byDay.get(game.day).push(a);
+  }
+  if (!byDay.size) return [];
+  const days = [...byDay.keys()].sort();
+  const end = Math.max(dayNumber(today), dayNumber(days.at(-1)));
+  const total = { games: 0, wins: 0, moves: 0, distance: 0, perfectGames: 0, perfectWins: 0 };
+  let played = 0, shut = 0; // the streaks as of the day before
+  const out = [];
+  for (let n = dayNumber(days[0]); n <= end; n++) {
+    const day = new Date(n * DAY_MS).toISOString().slice(0, 10);
+    let finished = 0, dayWins = 0;
+    for (const a of byDay.get(day) ?? []) {
+      total.games += 1;
+      total.moves += a.moves;
+      total.distance += a.distance;
+      if (!a.finished) continue;
+      finished += 1;
+      if (a.perfect) total.perfectGames += 1;
+      if (!a.won) continue;
+      dayWins += 1;
+      if (a.perfect) total.perfectWins += 1;
+    }
+    total.wins += dayWins;
+    // Today can still be played, so it doesn't break a streak yet.
+    const open = day === today;
+    played = finished ? played + 1 : open ? played : 0;
+    shut = dayWins ? shut + 1 : open ? shut : 0;
+    out.push({ day, ...total, dayWins, playedStreak: played, shutStreak: shut });
+  }
+  return out;
+}
+
 /** All the player's stats. Training games are left out: they show win chances and allow undo. */
 export function summarize(games, today = localDay()) {
   const s = {
@@ -118,12 +172,7 @@ export function summarize(games, today = localDay()) {
     days: new Map(), // day -> { played, wins }, counting finished games
   };
   for (const game of games) {
-    if (game.training) continue;
-    let a = analyses.get(game.id);
-    if (a === undefined) {
-      try { a = analyze(game.turns); } catch { a = null; } // damaged: skip this game, keep the rest
-      analyses.set(game.id, a);
-    }
+    const a = counted(game);
     if (!a) continue;
     s.games += 1;
     s.moves += a.moves;

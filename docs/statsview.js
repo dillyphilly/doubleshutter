@@ -1,11 +1,12 @@
 // The stats screen: nine lifetime numbers and a calendar of the days played, for the player or for
 // one of their friends. The Friends side is in friendsview.js.
 
-import { summarize, localDay } from "./stats.js?v=3";
+import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, fmtRate, plural } from "./leaderboard.js?v=1";
-import { createFriendsView } from "./friendsview.js?v=2";
-import { createStatsTour } from "./statstour.js?v=1";
+import { createFriendsView } from "./friendsview.js?v=3";
+import { createStatsTour } from "./statstour.js?v=2";
+import { drawGraph } from "./statsgraph.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const BEST_WIN_RATE = 0.0649; // win chance from the start with best play
@@ -36,13 +37,51 @@ export function createStatsView({ watch, sync }) {
   let side = "you"; // or "friends"
   let friend = null; // the friend whose stats are on show, { id, name, stats }
   let lastStatus = null; // of syncing
+  let left = null; // where the screen was when a comeback was opened from it
   let month = null; // the first of the month on show
+  let graphed = null; // the stat whose graph has taken the grid's place, by its key
 
-  function tile(label, value, note, color = "") {
+  // With a `key`, one of the player's own tiles opens its graph when tapped.
+  function tile(label, value, note, color = "", key = null) {
     const box = el("div", `stat ${color}`.trim());
     box.append(el("dt", "", label), el("dd", "value", value), el("dd", "note", note));
+    if (!key || friend) return box; // friends' games aren't here, only their totals
+    const button = el("button", "open");
+    button.type = "button";
+    button.dataset.stat = key;
+    button.setAttribute("aria-label", `${label}, ${value}. See it over time`);
+    button.addEventListener("click", () => openGraph(key));
+    const cell = el("dd", "cover");
+    cell.append(button);
+    box.append(cell);
     return box;
   }
+
+  function openGraph(key) {
+    graphed = key;
+    const grid = $("stats-numbers");
+    $("stat-graph").style.minHeight = `${grid.offsetHeight}px`; // the calendar below stays put
+    showGraph();
+    $("stat-back").focus({ preventScroll: true });
+  }
+
+  function closeGraph() {
+    graphed = null;
+    showGraph();
+  }
+
+  function showGraph() {
+    const open = !!graphed && !friend;
+    $("stats-numbers").hidden = open;
+    $("stat-graph").hidden = !open;
+    $("stat-hint").hidden = open || !!friend;
+    if (open) drawGraph($("stat-graph"), graphed, timeline(loadGames()));
+  }
+  $("stat-back").addEventListener("click", () => {
+    const key = graphed;
+    closeGraph();
+    $("stats-numbers").querySelector(`[data-stat="${key}"]`)?.focus({ preventScroll: true });
+  });
 
   function showMonth() {
     const today = localDay();
@@ -98,6 +137,7 @@ export function createStatsView({ watch, sync }) {
           }
           if (!dialog.open || friend !== from) return; // the player has moved on
         }
+        left = { side, friend, month, scroll: card.scrollTop };
         dialog.close();
         watch(game, lowAt);
       });
@@ -105,21 +145,23 @@ export function createStatsView({ watch, sync }) {
       cell.append(button);
       comebackTile.append(cell);
     }
-    const streak = (label, { current, best }, color) => tile(label, plural(current, "day"), `Best: ${best}`, color);
-    // The same nine, in the same order, as the leaderboard's. Gold is a perfect game, purple a perfect
-    // win, and green anything to do with shutting the box.
+    const streak = (label, { current, best }, color, key) =>
+      tile(label, plural(current, "day"), `Best: ${best}`, color, key);
+    // The same nine, in the same order, as the leaderboard's. Gold is a perfect game, purple anything to
+    // do with shutting the box, and a perfect win, being both, runs from one to the other.
     $("stats-numbers").replaceChildren(
-      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move"),
-      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "green"),
-      tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "green"),
-      tile("Perfect games", String(perfectGames), "Every move optimal", "gold"),
-      tile("Perfect wins", String(perfectWins), "And a shut box", "purple"),
+      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "", "distance"),
+      tile("Shut rate", fmtRate(wins, games), `Best play: 1 in ${Math.round(1 / BEST_WIN_RATE)}`, "box", "rate"),
+      tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "box", "wins"),
+      tile("Perfect games", String(perfectGames), "Every move optimal", "gold", "perfectGames"),
+      tile("Perfect wins", String(perfectWins), "And a shut box", "both", "perfectWins"),
       comebackTile,
-      streak("Play streak", playedStreak),
-      streak("Shut streak", shutStreak, "green"),
+      streak("Play streak", playedStreak, "", "played"),
+      streak("Shut streak", shutStreak, "box", "shut"),
       tile("Most in a day", bestDay ? String(bestDay.wins) : none,
-        bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut", "green"),
+        bestDay ? fmtDay(bestDay.day, { month: "short", day: "numeric", year: "numeric" }) : "Boxes shut", "box", "day"),
     );
+    showGraph();
   }
 
   // ---- Account ---------------------------------------------------------------
@@ -241,6 +283,7 @@ export function createStatsView({ watch, sync }) {
   // Moves to another part of the screen.
   function enter({ keepScroll = 0 } = {}) {
     month = thisMonth();
+    graphed = null;
     $("friend-detail-problem").textContent = "";
     askRemove(false);
     show();
@@ -302,6 +345,17 @@ export function createStatsView({ watch, sync }) {
       if (dialog.open && side === "friends" && status !== lastStatus && status !== "syncing") friends.load();
       lastStatus = status;
       refresh();
+    },
+    /** Shows the screen again as it was left to watch a comeback. */
+    reopen() {
+      if (!left || dialog.open) return;
+      ({ side, friend, month } = left);
+      tour.end();
+      dialog.showModal();
+      own = summarize(loadGames());
+      show();
+      card.scrollTop = left.scroll;
+      left = null;
     },
     /** Takes an invite from the page's address. Returns whether there was one. */
     receiveInvite: () => friends.receive(),

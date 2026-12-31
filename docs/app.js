@@ -2,12 +2,12 @@ import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from ".
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
 import { createTutorial } from "./tutorial.js?v=8";
 import { startTour } from "./tour.js?v=2";
-import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=3";
+import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=8";
-import { createSync } from "./sync.js?v=3";
+import { createStatsView } from "./statsview.js?v=9";
+import { createSync } from "./sync.js?v=4";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=4";
+import { createTally } from "./tally.js?v=5";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -266,7 +266,11 @@ function celebrateWin() {
 
 function roll() {
   if (reverting) return;
-  if (replaying) return endReplay();
+  // Back from a comeback: to the player's game, under the stats they were watching it from.
+  if (replaying) {
+    endReplay();
+    return statsView.reopen();
+  }
   if (historyMode) return revertIndex() === null ? returnToCurrent() : revert(revertIndex());
   if (game.isOver) return newGame();
   if (game.dice.length) return;

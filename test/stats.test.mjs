@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DoubleShutter, winChanceBefore, rarestWin } from "../docs/game.js?v=7";
-import { analyze, distanceOf, pack, replay, streak, summarize, turnsOf, unpack } from "../docs/stats.js";
+import { analyze, distanceOf, pack, replay, streak, summarize, timeline, turnsOf, unpack } from "../docs/stats.js";
 import { BOARDS, rank } from "../docs/leaderboard.js";
 import { cleanStats } from "../src/friends.js";
 
@@ -156,4 +156,19 @@ test("the leaderboard", () => {
   assert.deepEqual(order("wins")[0], ["Cal", 1, "9"]);
   assert.deepEqual(order("comeback").map((r) => r[2]), ["1.0%", "10.0%", "10.0%", "–", "No games yet"]);
   for (const board of BOARDS) assert.equal(rank(people, board).length, 5, board.key);
+});
+
+test("the timeline runs day by day and ends where the totals do", () => {
+  const games = [saved(win, "2026-03-01"), saved(sloppy, "2026-03-01"), saved(loss, "2026-03-02"), saved(win, "2026-03-04"),
+    saved(win, "2026-03-04", { training: true })];
+  const days = timeline(games, "2026-03-05");
+  assert.deepEqual(days.map((d) => d.day), ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05"]);
+  assert.deepEqual(days.map((d) => d.dayWins), [1, 0, 0, 1, 0]);
+  assert.deepEqual(days.map((d) => d.playedStreak), [1, 2, 0, 1, 1]); // today doesn't break it yet
+  const totals = summarize(games, "2026-03-05");
+  const last = days.at(-1);
+  for (const key of ["games", "wins", "moves", "distance", "perfectGames", "perfectWins"]) assert.equal(last[key], totals[key], key);
+  assert.equal(last.playedStreak, totals.playedStreak.current);
+  assert.equal(last.shutStreak, totals.shutStreak.current);
+  assert.deepEqual(timeline([], "2026-03-05"), []);
 });

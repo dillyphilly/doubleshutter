@@ -17,7 +17,7 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=91">
+  <link rel="stylesheet" href="style.css?v=92">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
@@ -131,6 +131,13 @@
         <p id="stats-unsaved" hidden>This browser couldn’t save your latest game, so these may be out of date.</p>
         <div id="stats-shown" class="stack">
           <dl id="stats-numbers" class="stat-grid"></dl>
+          <section id="stat-graph" aria-labelledby="stat-title" hidden>
+            <div class="graph-bar"><button type="button" id="stat-back" aria-label="Back to all stats">‹</button><h3 id="stat-title"></h3></div>
+            <p class="graph-readout" aria-live="polite"><b></b><span></span></p>
+            <div class="graph-plot"></div>
+            <p class="graph-note"></p>
+          </section>
+          <p id="stat-hint">Tap a number to see it over time.</p>
           <section aria-label="Calendar">
             <div class="cal-bar">
               <button type="button" id="cal-prev" aria-label="Previous month">‹</button>
@@ -175,6 +182,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=120"></script>
+  <script type="module" src="app.js?v=121"></script>
 </body>
 </html>

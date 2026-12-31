@@ -4,14 +4,20 @@
 import { fmtPoints } from "./leaderboard.js?v=1";
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-// Flicked from the side: a short hop that rolls it nearly onto its head, fading as it comes to ground.
-const FLICK = [
-  { opacity: 1, transform: "translate(0, 0) rotate(0deg)", easing: "cubic-bezier(0.2, 0.7, 0.5, 1)" },
-  { opacity: 1, transform: "translate(10px, -11px) rotate(85deg)", offset: 0.45, easing: "cubic-bezier(0.45, 0, 0.9, 0.7)" },
-  { opacity: 0.7, transform: "translate(16px, -3px) rotate(145deg)", offset: 0.8 },
-  { opacity: 0, transform: "translate(18px, 5px) rotate(172deg)" },
-];
-const FLICK_MS = 430;
+// Flicked from the side, like a pin-wheel flying off its stick: one arc up and to the right, rolling all
+// the way, and gone before it comes back down to where it began. The frames are sampled from a single
+// throw so that nothing eases to a stop partway: steady across, falling under gravity, spinning evenly.
+const AIRBORNE = 0.85; // how much of the throw is seen, 1 being back at its starting height
+const FLICK = Array.from({ length: 25 }, (_, i) => {
+  const t = (i / 24) * AIRBORNE;
+  const x = 24 * t, y = -52 * t * (1 - t), turn = 215 * t;
+  return {
+    offset: i / 24,
+    opacity: Math.min(1, Math.max(0, (AIRBORNE - t) / (AIRBORNE - 0.35))),
+    transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${turn.toFixed(1)}deg)`,
+  };
+});
+const FLICK_MS = 380;
 const EMERGE_MS = 420;
 
 const textOf = (distance) => {
