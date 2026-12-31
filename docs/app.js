@@ -1,6 +1,6 @@
 import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=12";
+import { createTutorial } from "./tutorial.js?v=13";
 import { startTour } from "./tour.js?v=3";
 import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
@@ -559,12 +559,16 @@ function paintBoard() {
 // feedback, has neither.
 const mark = createStarMark();
 const tally = createTally();
+// The basics lesson shows the star and the red total on its own board. Skipping ahead clears that board's
+// history, so what its moves had given up is carried over.
+let lessonChip = false;
+let carried = 0;
 let talliedGame = null; // the game the chip last showed, so only a change within it animates
 let starGame = null; // the game whose star is in the chip
 let flownGame = null; // the finished game whose star has left for the stats button
 function paintStar() {
-  const own = !tutorial.active && !ownGame && recording && !replaying; // ownGame: a lesson's board
-  const perfect = own && !training && distanceOf(history) === 0;
+  const own = lessonChip || !tutorial.active && !ownGame && recording && !replaying; // ownGame: a lesson's board
+  const perfect = own && !training && carried + distanceOf(history) === 0;
   const over = perfect && game.isOver;
   $("perfect").textContent = over ? "Perfect game!" : ""; // for screen readers; the flight shows it
   if (perfect && !(over && flownGame === game)) {
@@ -589,7 +593,7 @@ function paintTally(counting) {
     talliedGame = null;
     return tally.hide();
   }
-  const distance = distanceOf(history);
+  const distance = carried + distanceOf(history);
   // A shut box settles it: what was given up no longer matters.
   if (distance && !game.won) tally.show($("status"), distance, talliedGame === game);
   else tally.clear($("status"));
@@ -671,6 +675,25 @@ const EASE = "cubic-bezier(0.333, 0, 0.667, 1)"; // the same curve as the traini
 let tween = null;              // { t0, lo, hi, p }: where the current animation started
 let tweenFrame = null;
 let shown = null;              // { lo, hi, p } as last drawn
+
+// A lesson can bring the last event to the middle, in place of Now, while its card talks about it.
+let lead = 0; // how far the graph has moved over, from 0 to 1 slot
+let leadTo = 0;
+let leadFrame = null;
+
+function focusLast(on) {
+  if (leadTo === +on) return;
+  leadTo = +on;
+  cancelAnimationFrame(leadFrame);
+  const from = lead, t0 = performance.now();
+  const step = (now) => {
+    const t = reducedMotion.matches ? 1 : Math.min(1, Math.max(0, now - t0) / TWEEN_MS);
+    lead = from + (leadTo - from) * easeOut(t);
+    drawWinProb();
+    if (t < 1) leadFrame = requestAnimationFrame(step);
+  };
+  leadFrame = requestAnimationFrame(step);
+}
 
 // New game: the old game fades out, then Now glides to the starting height while the new start
 // node slides out of it. All times are in ms from the start.
@@ -886,9 +909,9 @@ function drawWinProb() {
   const cx = w / 2;
   const last = history.length - 1;
   const now = nowIndex();
-  const x = (i) => cx + (i - now) * WP_STEP + panX;
+  const x = (i) => cx + (i - now + lead) * WP_STEP + panX;
   // Just after a new event, Now stays put at the center while the line shifts left behind it.
-  const nowX = holdNow ? cx : x(now);
+  const nowX = holdNow ? cx + lead * WP_STEP : x(now);
   // Zoom the y-axis to the whole game so small swings are easy to see and panning never rescales it.
   const all = history.map((e) => e.p);
   let lo = Math.min(...all), hi = Math.max(...all);
@@ -1046,7 +1069,7 @@ function indexAt(clientX) {
   const rect = $("wp-chart").getBoundingClientRect();
   const now = nowIndex();
   if (!hasEvents()) return now; // taps and hovers stay on Now
-  const raw = now + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP);
+  const raw = now + Math.round((clientX - rect.left - rect.width / 2 - panX) / WP_STEP - lead);
   return Math.min(now, Math.max(0, raw));
 }
 
@@ -1453,6 +1476,8 @@ const tutorial = createTutorial({
   begin(withTraining) {
     if (replaying) endReplay();
     ownGame = { game, history, training };
+    lessonChip = !withTraining;
+    carried = 0;
     game = new DoubleShutter();
     swapGame({ game, history: [startEntry()], training: withTraining });
   },
@@ -1461,6 +1486,8 @@ const tutorial = createTutorial({
   end(withTraining) {
     // Leaving a game partway counts it as a loss, as the New game button does.
     ({ game, history, training } = ownGame);
+    lessonChip = false;
+    carried = 0;
     startRecording();
     game = new DoubleShutter();
     swapGame({ game, history: [startEntry()], training: withTraining });
@@ -1468,9 +1495,11 @@ const tutorial = createTutorial({
     ownGame = null;
     render(); // the star arrives with the new game
   },
+  focus: focusLast,
   // Fix the dice for the next roll.
   deal(dice) { game.rolls[game.turnCount] = dice; },
   jump(board, turn) {
+    carried += distanceOf(history);
     game.restore({ board, dice: [], turn });
     swapGame({ game, history: [{ ...startEntry(), turn }], training });
   },

@@ -7,6 +7,7 @@ export function createTutorial(game) {
   const roll = () => [$("roll")];
   const tiles = (...spots) => () => spots.map(([row, col]) => game.tile(row, col));
   const graph = () => [$("winprob")];
+  const chip = () => [$("status")];
   const rolled = () => game.state().pending;
   const moved = (turn) => () => !game.state().pending && game.state().turn === turn;
 
@@ -17,10 +18,14 @@ export function createTutorial(game) {
         enter: () => game.deal([3, 4]), until: rolled },
       { text: "You rolled 7. Tap tiles that add up to 7. For now, shut the 7.",
         targets: tiles([0, 6]), until: moved(1) },
+      { text: "This chip counts your turns. The gold star beside it means every move so far has been the best one. Keep it to the end for a perfect game.",
+        look: chip },
       { text: "A 3 appeared! Shutting a bottom tile reveals the top tile above it. Roll again.",
         targets: roll, enter: () => game.deal([5, 3]), until: rolled },
       { text: "You can combine tiles, including revealed ones. Tap the top 3 and the bottom 5.",
         targets: tiles([1, 6], [0, 4]), until: moved(2) },
+      { text: "Shutting the 8 would have been better, so the star dropped off. The red number shows how much of your chance to shut the box that move gave up.",
+        look: chip },
       { text: "Let’s skip ahead a few turns, to the end of a game." },
       // Every tile shut except the top 3 and top 1.
       { text: "With 6 or less showing, you roll just one die. Tap Roll.", targets: roll,
@@ -29,7 +34,7 @@ export function createTutorial(game) {
           game.deal([4, 1]);
         }, until: rolled },
       { text: "Shut the last two tiles.", targets: tiles([1, 6], [1, 8]), until: () => game.state().won },
-      { text: "🎉 You shut the box! In a real game, if nothing adds up to your roll, the game ends.",
+      { text: "🎉 You shut the box, so the red number is flicked away. In a real game, if nothing adds up to your roll, the game ends.",
         button: "Start playing" },
     ],
     training: [
@@ -39,17 +44,17 @@ export function createTutorial(game) {
         look: graph },
       { text: "Tap Roll.", targets: roll, enter: () => game.deal([3, 4]), until: rolled },
       { text: "Each roll adds a hollow dot, labelled with its total. The line’s height is your win probability, and a roll can nudge it either way. That’s luck.",
-        look: graph },
+        look: graph, focus: true },
       { text: "Now try a weaker move: shut the 3 and the 4.", targets: tiles([0, 2], [0, 3]), until: moved(1) },
       { text: "Each move adds a filled dot, labelled with the tiles you shut. The line dropped here: your move gave up chances that a better one would have kept.",
-        look: graph },
+        look: graph, focus: true },
       { text: "Go back and find that better move. Tap the undo arrow.",
         targets: () => [$("wp-prev")], until: () => game.state().viewing },
       { text: "You’re looking at the past. Tap Revert to take the move back. The dice stay the same.",
         targets: roll, until: () => !game.state().viewing && rolled() && game.state().events === 2 },
       { text: "This time, shut the 7.", targets: tiles([0, 6]), until: moved(1) },
       { text: "The line stayed level, so that was the best move. Reverting after a drop to find it is how you learn optimal play.",
-        look: graph },
+        look: graph, focus: true },
       { text: "That’s training mode. Turn it on or off with the cap before your first roll.",
         button: "Start playing" },
     ],
@@ -108,6 +113,7 @@ export function createTutorial(game) {
       side = "below";
     } else {
       top = box("status-row").top - height - 14;
+      if (about === $("status")) side = "above";
       // The arrow only where it leads straight there: past the chip's row it would point at a button.
       if (about === $("train") || about.closest("#board")) side = "above";
     }
@@ -133,6 +139,7 @@ export function createTutorial(game) {
     const last = index === lesson.length - 1;
     mark([]);
     step.enter?.();
+    game.focus(!!step.focus);
     mark(step.targets?.() ?? [], step.look?.() ?? []);
     showCard({
       count: `${index + 1} of ${lesson.length}`,
@@ -158,6 +165,7 @@ export function createTutorial(game) {
 
   function dismiss() {
     offering = false;
+    game.focus(false);
     card.hidden = true;
     card.classList.remove("placed");
     window.scrollTo({ top: 0 });
