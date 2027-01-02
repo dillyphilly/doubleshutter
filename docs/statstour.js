@@ -30,7 +30,7 @@ export function createStatsTour({ dialog, social, named, goTo }) {
     const stop = (target, text) => ({ side: "friends", target: () => target() ?? $("stats-tabs"), text });
     const shown = (...ids) => ids.map($).find(visible);
     const about = stop(() => shown("leaderboard", "friends-guest", "friend-name", "friends-none"), () => {
-      if (visible($("leaderboard"))) return "Friends: pick a number to rank everyone by. Tap a friend to see their stats.";
+      if (visible($("leaderboard"))) return "Friends: pick a number to rank everyone by.";
       const first = visible($("friends-guest")) ? "sign in and invite someone"
         : visible($("friend-name")) ? "choose a name and invite someone" : "have a friend";
       return `Friends: once you ${first}, `

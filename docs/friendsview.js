@@ -12,16 +12,15 @@ const touch = window.matchMedia("(pointer: coarse)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const OFFLINE = "Couldn’t reach the server. Check your connection and try again.";
 
-/**
- * `sync` is from sync.js. `ownStats()` gives the player's own stats, and `openFriend(friend)` shows
- * someone else's: { id, name, stats }.
- */
-export function createFriendsView({ sync, ownStats, openFriend }) {
+/** `sync` is from sync.js. `ownStats()` gives the player's own stats. */
+export function createFriendsView({ sync, ownStats }) {
   let friends = null; // null until they first load
   let loadedFor = null; // the account they belong to
   let failed = false; // the last load didn't work
   let board = BOARDS[0];
   let naming = false; // changing a name that is already set
+  let managing = false; // the names to remove are on show
+  let leaving = null; // the friend being removed, while the player confirms
   let link = null; // an invite link to copy by hand, when nothing else worked
   let copied = false; // the last press of Invite copied it
   let problem = "";
@@ -58,14 +57,11 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     let row = rows.get(person.id);
     if (!row) {
       row = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
       for (const part of ["place", "who", "score"]) {
         const span = document.createElement("span");
         span.className = part;
-        button.append(span);
+        row.append(span);
       }
-      row.append(button);
       rows.set(person.id, row);
     }
     return row;
@@ -87,21 +83,15 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     const next = ranking.map(({ person, place, text }) => {
       const row = rowFor(person);
       row.className = person.you ? "you" : "";
-      const button = row.firstChild;
-      const [placeEl, who, score] = button.children;
+      const [placeEl, who, score] = row.children;
       placeEl.textContent = place ?? "–";
       who.textContent = person.you ? `${person.name} (you)` : person.name;
       score.textContent = text;
       score.dataset.board = board.key;
       score.classList.toggle("unranked", place === null);
-      button.setAttribute("aria-label",
-        `${place ? `Number ${place}: ` : ""}${who.textContent}, ${text}. See ${person.you ? "your" : "their"} stats`);
-      button.onclick = () => openFriend(person.you ? null : person);
       return row;
     });
-    const focused = document.activeElement;
     list.replaceChildren(...next);
-    if (list.contains(focused)) focused.focus(); // moving a row drops its focus
     for (const id of rows.keys()) if (!people.some((p) => p.id === id)) rows.delete(id);
     if (reducedMotion.matches) return;
     // Everyone glides from their old place to the new one, and newcomers fade in.
@@ -112,6 +102,57 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
           { duration: 300, easing: "ease-in-out" });
       }
     }
+  }
+
+  // ---- Removing --------------------------------------------------------------
+  function showRemoval() {
+    const any = !!friends?.length;
+    if (!friends?.some((f) => f.id === leaving?.id)) leaving = null;
+    if (!any) managing = false;
+    $("friend-manage").hidden = !any;
+    $("friend-manage").textContent = managing ? "Done" : "Remove a friend";
+    $("friend-manage").setAttribute("aria-expanded", String(managing));
+    $("friend-list").hidden = !managing || !!leaving;
+    $("friend-remove-confirm").hidden = !leaving;
+    if (leaving) {
+      $("friend-remove-question").textContent =
+        `Remove ${leaving.name}? You’ll disappear from each other’s lists, and your invite links will stop working.`;
+    }
+    if ($("friend-list").hidden) return;
+    $("friend-list").replaceChildren(...friends.map((friend) => {
+      const row = document.createElement("li");
+      const who = document.createElement("span");
+      who.textContent = friend.name;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quiet";
+      button.textContent = "Remove";
+      button.setAttribute("aria-label", `Remove ${friend.name}`);
+      button.addEventListener("click", () => {
+        leaving = friend;
+        problem = "";
+        show();
+        $("friend-remove-no").focus();
+      });
+      row.append(who, button);
+      return row;
+    }));
+  }
+
+  async function removeLeaving() {
+    const gone = leaving;
+    if (!gone) return;
+    try {
+      await api(`friends/${gone.id}`, { method: "DELETE" });
+      friends = friends?.filter((f) => f.id !== gone.id) ?? null;
+      link = null; // removing a friend cancels the links
+      copied = false;
+      answer = "";
+      leaving = null;
+    } catch {
+      problem = `Couldn’t remove ${gone.name}. Check your connection and try again.`;
+    }
+    show();
   }
 
   // ---- Loading ---------------------------------------------------------------
@@ -201,6 +242,8 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
       link = null;
       copied = false;
       naming = false;
+      managing = false;
+      leaving = null;
       rows.clear();
       $("ranking").replaceChildren();
     }
@@ -211,7 +254,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     $("friend-problem").textContent = problem || (failed && ready ? "Couldn’t load your friends. They’ll be back when you’re online." : "");
     $("friend-invite").hidden = !invite;
     if (invite) {
-      $("friend-invite-text").textContent = `${invite.name} invited you to be friends. You’ll see each other’s stats and best comeback.`;
+      $("friend-invite-text").textContent = `${invite.name} invited you to be friends. You’ll see each other on a leaderboard.`;
       $("friend-invite-next").textContent = !account ? "Sign in below to accept." : named ? "" : "Choose a name below to accept.";
       $("friend-accept").hidden = !named;
     }
@@ -229,6 +272,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
         : "Anyone with your link can be your friend for 7 days.";
     $("invite-link").hidden = !link;
     $("invite-link").value = link ?? "";
+    showRemoval();
     if (!$("leaderboard").hidden) showBoard();
   }
 
@@ -260,6 +304,9 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
   onPress("friend-decline", () => { forgetInvite(); show(); });
   onPress("invite-make", sendInvite);
   onPress("friend-rename", () => editName(true));
+  onPress("friend-manage", () => { managing = !managing; leaving = null; show(); });
+  onPress("friend-remove-no", () => { leaving = null; show(); $("friend-manage").focus(); });
+  onPress("friend-remove-yes", removeLeaving);
   onPress("friend-name-cancel", () => editName(false));
   onPress("friend-name", async () => {
     try {
@@ -276,7 +323,7 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
     /** Something may have changed on the server. */
     load() { load(); if (storedInvite()) lookAtInvite(); },
     /** Forgets messages from an earlier visit to the screen. */
-    reset() { problem = ""; answer = ""; naming = false; link = null; copied = false; },
+    reset() { problem = ""; answer = ""; naming = false; managing = false; leaving = null; link = null; copied = false; },
     /** Takes the invite out of the page's address. Returns whether one is waiting for an answer. */
     receive() {
       const token = location.hash.match(/^#invite=([\w-]{43})$/)?.[1];
@@ -289,13 +336,5 @@ export function createFriendsView({ sync, ownStats, openFriend }) {
       return !!token;
     },
     get waiting() { return !!storedInvite(); },
-    async remove(friend) {
-      await api(`friends/${friend.id}`, { method: "DELETE" });
-      friends = friends?.filter((f) => f.id !== friend.id) ?? null;
-      link = null; // removing a friend cancels the links
-      copied = false;
-      answer = "";
-    },
-    comeback: (friend) => api(`friends/${friend.id}/comeback`),
   };
 }

@@ -292,7 +292,6 @@ dialog button { min-height: 44px; }
   margin: 0 -16px; padding: 10px 8px 6px 16px; background: #262c3b;
 }
 #stats-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#stats-back { width: 44px; margin-left: -14px; padding: 0; background: transparent; font-size: 1.7rem; line-height: 1; }
 #stats-tabs { display: flex; border-radius: 10px; background: var(--bg); }
 #stats-tabs button { padding: 0 14px; border-radius: 10px; background: transparent; color: #a9b2c6; transition: background-color 0.2s, color 0.2s; }
 #stats-tabs button[aria-pressed="true"] { background: var(--tile); color: #fff; }
@@ -403,7 +402,7 @@ dialog button { min-height: 44px; }
 
 /* ---- Friends (friendsview.js) ---- */
 #stats .panel { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 12px; border-radius: 10px; background: var(--bg); font-size: 0.85rem; }
-#stats :is(#friends, .panel, #friend-detail) p { margin: 0; }
+#stats :is(#friends, .panel) p { margin: 0; }
 #stats :is(#friend-answer, .problem, #friend-invite-next):empty { display: none; }
 #stats .problem { color: #ef8a82; font-size: 0.85rem; }
 #stats .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -438,17 +437,21 @@ dialog button { min-height: 44px; }
   -webkit-background-clip: text; background-clip: text;
 }
 #ranking { display: flex; flex-direction: column; gap: 6px; padding: 0; list-style: none; }
-#ranking button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; background: var(--bg); text-align: left; }
-#ranking .you button { box-shadow: inset 0 0 0 1px #55648a; }
+#ranking li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; background: var(--bg); }
+#ranking .you { box-shadow: inset 0 0 0 1px #55648a; }
 #ranking .place { flex: none; min-width: 1.4em; color: #a9b2c6; font-variant-numeric: tabular-nums; }
 #ranking .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ranking .score { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 #ranking .score.unranked { color: #a9b2c6; font-size: 0.85rem; font-weight: 400; }
-#friend-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-#friend-remove { color: #ef8a82 !important; }
-/* A friend's screen fills the card, so that removing them sits at its foot, out of the way. */
-#stats #stats-body:has(> #friend-detail:not([hidden])) { min-height: calc(100% - 60px); }
-#friend-detail { margin-top: auto; }
+#friend-manage { align-self: flex-start; padding: 0 4px; }
+#friend-list { margin: 0; padding: 0; list-style: none; }
+#friend-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#friend-list span { min-width: 0; overflow-wrap: anywhere; }
+#friend-list button { flex: none; padding: 0 4px; }
+#stats :is(#friend-manage, #friend-list button) { color: #ef8a82; }
+#friend-remove-confirm { display: flex; flex-direction: column; gap: 10px; }
+#friend-list, #friend-remove-confirm { animation: ease-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { #friend-list, #friend-remove-confirm { animation: none; } }
 
 /* ---- Win chance sparkline ---- */
 /* Set from JS: --k is the width scale (1 on a portrait phone, up to 2 on wide screens); --g is --k

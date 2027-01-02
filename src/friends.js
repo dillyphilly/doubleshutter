@@ -69,17 +69,6 @@ export async function listFriends(env, user) {
   return json({ friends: results.map((r) => ({ id: r.id, name: r.name, stats: JSON.parse(r.stats ?? "null") })) });
 }
 
-/** The one game of a friend's that can be watched: their best comeback. */
-export async function friendComeback(env, user, friendId) {
-  const row = await env.DB.prepare(
-    "SELECT g.data, u.stats FROM friends f JOIN users u ON u.id = f.friend_id " +
-    "JOIN games g ON g.user_id = u.id AND g.game_id = json_extract(u.stats, '$.comeback.id') AND g.training = 0 " +
-    "WHERE f.user_id = ? AND f.friend_id = ?",
-  ).bind(user.id, friendId).first();
-  if (!row) throw new HttpError(404, "Not found.");
-  return json({ game: JSON.parse(row.data), lowAt: JSON.parse(row.stats).comeback.lowAt });
-}
-
 /** Ends a friendship for both. The remover's links stop working too, or one could bring the friend back. */
 export async function removeFriend(env, user, friendId) {
   await env.DB.batch([

@@ -1,11 +1,11 @@
-// The stats screen: nine lifetime numbers and a calendar of the days played, for the player or for
-// one of their friends. The Friends side is in friendsview.js.
+// The stats screen: the player's nine lifetime numbers and a calendar of the days played. The
+// Friends side is in friendsview.js.
 
 import { summarize, timeline, localDay } from "./stats.js?v=4";
 import { loadGames } from "./store.js?v=3";
 import { fmtChance, fmtPoints, plural } from "./leaderboard.js?v=4";
-import { createFriendsView } from "./friendsview.js?v=8";
-import { createStatsTour } from "./statstour.js?v=6";
+import { createFriendsView } from "./friendsview.js?v=9";
+import { createStatsTour } from "./statstour.js?v=7";
 import { drawGraph } from "./statsgraph.js?v=4";
 
 const $ = (id) => document.getElementById(id);
@@ -34,19 +34,16 @@ export function createStatsView({ watch, sync }) {
   let own = null; // the player's stats
   let stats = null; // the ones on show
   let side = "you"; // or "friends"
-  let friend = null; // the friend whose stats are on show, { id, name, stats }
   let lastStatus = null; // of syncing
   let left = null; // where the screen was when a comeback was opened from it
   let month = null; // the first of the month on show
   let graphed = null; // the stat whose graph has taken the grid's place, by its key
 
-  const possessive = (name) => `${name}’${/s$/i.test(name) ? "" : "s"}`;
-
   // With a `key`, one of the player's own tiles opens its graph when tapped.
   function tile(label, value, note, color = "", key = null) {
     const box = el("div", `stat ${color}`.trim());
     box.append(el("dt", "", label), el("dd", "value", value), el("dd", "note", note));
-    if (!key || friend) return box; // friends' games aren't here, only their totals
+    if (!key) return box;
     const button = el("button", "open");
     button.type = "button";
     button.dataset.stat = key;
@@ -70,10 +67,9 @@ export function createStatsView({ watch, sync }) {
   }
 
   function showGraph() {
-    const open = !!graphed && !friend;
+    const open = !!graphed;
     $("stat-area").classList.toggle("graphing", open); // the grid keeps its room underneath
     $("stat-graph").hidden = !open;
-    $("stat-hint").hidden = !!friend;
     if (open) drawGraph($("stat-graph"), graphed, timeline(loadGames()));
   }
   $("stat-back").addEventListener("click", () => {
@@ -116,30 +112,18 @@ export function createStatsView({ watch, sync }) {
     const { games, wins, moves, distance, perfectGames, perfectWins, comeback, bestDay, playedStreak, shutStreak } = stats;
     const none = "–";
     const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
-      comeback ? "Lowest chance won" : friend ? "No wins yet" : "Win a game to set one");
+      comeback ? "Lowest chance won" : "Win a game to set one");
     comebackTile.classList.add("comeback");
     if (comeback) {
       // The whole tile plays the game back. An eye over it says so: on hover, or in its corner on touch.
       const button = el("button", "watch");
       button.type = "button";
-      button.setAttribute("aria-label",
-        `Watch ${friend ? possessive(friend.name) : "your"} best comeback, ${fmtChance(comeback.low)}`);
+      button.setAttribute("aria-label", `Watch your best comeback, ${fmtChance(comeback.low)}`);
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
-      button.addEventListener("click", async () => {
-        let { game, lowAt } = comeback;
-        if (friend) {
-          const from = friend;
-          button.disabled = true;
-          try { ({ game, lowAt } = await friends.comeback(from)); } catch {
-            button.disabled = false;
-            if (friend === from) $("friend-detail-problem").textContent = "Couldn’t load this game. Please try again.";
-            return;
-          }
-          if (!dialog.open || friend !== from) return; // the player has moved on
-        }
-        left = { side, friend, month, scroll: card.scrollTop };
+      button.addEventListener("click", () => {
+        left = { side, month, scroll: card.scrollTop };
         dialog.close();
-        watch(game, lowAt, friend && possessive(friend.name));
+        watch(comeback.game, comeback.lowAt);
       });
       const cell = el("dd", "cover");
       cell.append(button);
@@ -220,29 +204,19 @@ export function createStatsView({ watch, sync }) {
 
   function show() {
     const social = hasFriends();
-    const list = social && side === "friends" && !friend;
-    $("stats-title").textContent = friend ? friend.name : "Stats";
-    $("stats-back").hidden = !friend;
-    $("stats-tabs").hidden = !social || !!friend;
+    const list = social && side === "friends";
+    $("stats-tabs").hidden = !social;
     for (const name of ["you", "friends"]) $(`tab-${name}`).setAttribute("aria-pressed", String(side === name));
     $("friends").hidden = !list;
     $("stats-body").hidden = list;
-    $("stats-own").hidden = !!friend;
-    $("friend-detail").hidden = !friend;
     if (list) {
       friends.show();
       return tour.refresh();
     }
-    stats = friend ? friend.stats : own;
-    $("calendar").hidden = !!friend; // which days a friend played is theirs
-    $("friend-empty").hidden = !!stats;
-    $("friend-empty").textContent = friend ? `${friend.name} hasn’t shared any games yet.` : "";
-    $("stats-shown").hidden = !stats;
-    if (stats) {
-      showMonth();
-      showNumbers();
-    }
-    if (!friend) showAccount();
+    stats = own;
+    showMonth();
+    showNumbers();
+    showAccount();
     tour.refresh();
   }
 
@@ -258,8 +232,7 @@ export function createStatsView({ watch, sync }) {
     social: hasFriends,
     named: () => !!sync.state.account?.name && sync.state.status !== "signed-out",
     goTo(name) {
-      if (side === name && !friend) return;
-      friend = null;
+      if (side === name) return;
       side = name;
       friends.reset();
       enter({ keepScroll: card.scrollTop });
@@ -272,11 +245,6 @@ export function createStatsView({ watch, sync }) {
   const friends = createFriendsView({
     sync,
     ownStats: () => own,
-    openFriend(person) {
-      if (person) friend = person;
-      else side = "you";
-      enter();
-    },
   });
 
   const thisMonth = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -285,40 +253,11 @@ export function createStatsView({ watch, sync }) {
   function enter({ keepScroll = 0 } = {}) {
     month = thisMonth();
     graphed = null;
-    $("friend-detail-problem").textContent = "";
-    askRemove(false);
     show();
     card.scrollTop = keepScroll;
   }
   const card = dialog.querySelector(".card");
 
-  function askRemove(on) {
-    $("friend-remove").hidden = on;
-    $("friend-remove-confirm").hidden = !on;
-    if (on) {
-      $("friend-remove-question").textContent =
-        `Remove ${friend.name}? You’ll disappear from each other’s lists, and your invite links will stop working.`;
-      $("friend-remove-no").focus();
-    }
-  }
-  $("friend-remove").addEventListener("click", () => askRemove(true));
-  $("friend-remove-no").addEventListener("click", () => { askRemove(false); $("friend-remove").focus(); });
-  $("friend-remove-yes").addEventListener("click", async () => {
-    const leaving = friend;
-    $("friend-remove-yes").disabled = true;
-    try {
-      await friends.remove(leaving);
-      if (friend === leaving) { friend = null; enter(); }
-    } catch {
-      $("friend-detail-problem").textContent = `Couldn’t remove ${leaving.name}. Check your connection and try again.`;
-    }
-    $("friend-remove-yes").disabled = false;
-  });
-  $("stats-back").addEventListener("click", () => {
-    friend = null;
-    enter();
-    $("tab-friends").focus();
-  });
   for (const name of ["you", "friends"]) {
     $(`tab-${name}`).addEventListener("click", () => {
       if (side === name) return;
@@ -350,7 +289,7 @@ export function createStatsView({ watch, sync }) {
     /** Shows the screen again as it was left to watch a comeback. */
     reopen() {
       if (!left || dialog.open) return;
-      ({ side, friend, month } = left);
+      ({ side, month } = left);
       tour.end();
       dialog.showModal();
       own = summarize(loadGames());
@@ -369,7 +308,6 @@ export function createStatsView({ watch, sync }) {
       tour.end();
       asking = null;
       problem = message;
-      friend = null;
       friends.reset();
       side = friends.waiting && !message ? "friends" : "you";
       $("stats-unsaved").hidden = saved;

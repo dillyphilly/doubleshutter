@@ -5,7 +5,7 @@
 
 import { cleanGame } from "./games.js";
 import {
-  acceptInvite, createInvite, friendComeback, listFriends, lookAtInvite, removeFriend, setName, setStats,
+  acceptInvite, createInvite, listFriends, lookAtInvite, removeFriend, setName, setStats,
 } from "./friends.js";
 import { HEADERS, HttpError, json, randomToken, readJson, sha256 } from "./http.js";
 
@@ -50,9 +50,8 @@ async function route(request, env, url) {
     case "POST /api/invites/look": return lookAtInvite(request, env, await currentUser(request, env));
     case "POST /api/invites/accept": return acceptInvite(request, env, await requireUser(request, env));
   }
-  const [, friendId, comeback] = url.pathname.match(/^\/api\/friends\/([\w-]+)(\/comeback)?$/) ?? [];
-  if (friendId && method === "GET" && comeback) return friendComeback(env, await requireUser(request, env), friendId);
-  if (friendId && method === "DELETE" && !comeback) return removeFriend(env, await requireUser(request, env), friendId);
+  const [, friendId] = url.pathname.match(/^\/api\/friends\/([\w-]+)$/) ?? [];
+  if (friendId && method === "DELETE") return removeFriend(env, await requireUser(request, env), friendId);
   throw new HttpError(404, "Not found.");
 }
 

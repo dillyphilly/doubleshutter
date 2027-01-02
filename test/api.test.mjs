@@ -238,18 +238,6 @@ test("removing a friend works both ways and cancels the remover's invites", asyn
   assert.equal((await post("/api/invites/accept", ben.cookie, { token })).status, 404);
 });
 
-test("friends can watch the best comeback, and no other game", async () => {
-  const { ana, ben } = await pair();
-  const cal = await person("Cal");
-  await send(ana.cookie, [game("a1"), game("a2")]);
-  const watch = (who) => call(`/api/friends/${ana.id}/comeback`, { cookie: who.cookie });
-  assert.equal((await watch(ben)).status, 404); // no stats yet
-  await put("/api/stats", ana.cookie, { stats: packed() });
-  assert.deepEqual(await (await watch(ben)).json(), { game: game("a1"), lowAt: 3 });
-  assert.equal((await watch(cal)).status, 404);
-  assert.equal((await call(`/api/friends/${ana.id}/comeback`)).status, 401);
-});
-
 test("friends need a name, and an account", async () => {
   const { cookie } = await signIn();
   assert.equal((await post("/api/invites", cookie)).status, 409);

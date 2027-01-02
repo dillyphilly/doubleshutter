@@ -17,7 +17,7 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=102">
+  <link rel="stylesheet" href="style.css?v=103">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
@@ -89,7 +89,6 @@
   <dialog id="stats" aria-labelledby="stats-title">
     <div class="card">
       <div class="stats-bar">
-        <button type="button" id="stats-back" aria-label="Back to friends" hidden>‹</button>
         <h2 id="stats-title">Stats</h2>
         <div id="stats-tabs" role="group" aria-label="Whose stats" hidden><button type="button" id="tab-you">You</button><button type="button" id="tab-friends">Friends</button></div>
         <button type="button" id="stats-close" aria-label="Close">×</button>
@@ -122,11 +121,13 @@
           <p id="invite-note" class="fine" aria-live="polite"></p>
           <input id="invite-link" readonly aria-label="Invite link" hidden>
           <p><span>Friends see you as <b id="friends-you"></b></span> <button type="button" id="friend-rename" class="quiet">Change name</button></p>
+          <button type="button" id="friend-manage" class="quiet" aria-controls="friend-list" hidden>Remove a friend</button>
+          <ul id="friend-list" hidden></ul>
+          <div id="friend-remove-confirm" hidden><p id="friend-remove-question"></p><div class="buttons"><button type="button" id="friend-remove-no">Cancel</button><button type="button" id="friend-remove-yes" class="danger">Remove</button></div></div>
         </section>
       </div>
 
       <div id="stats-body" class="stack">
-        <p id="friend-empty" class="panel" hidden></p>
         <p id="stats-unsaved" hidden>This browser couldn’t save your latest game, so these may be out of date.</p>
         <div id="stats-shown" class="stack">
           <div id="stat-area">
@@ -149,11 +150,6 @@
             <p class="cal-key"><span class="day played"></span>Played <span class="day shut"></span>Shut the box</p>
           </section>
         </div>
-        <section id="friend-detail" aria-label="Friend" hidden>
-          <p id="friend-detail-problem" class="problem" role="alert"></p>
-          <button type="button" id="friend-remove" class="quiet">Remove friend</button>
-          <div id="friend-remove-confirm" class="panel" hidden><p id="friend-remove-question"></p><div class="buttons"><button type="button" id="friend-remove-no">Cancel</button><button type="button" id="friend-remove-yes" class="danger">Remove</button></div></div>
-        </section>
         <div id="stats-own" class="stack">
           <section id="account" aria-label="Account" hidden>
             <p id="account-guest">Sign in to keep your stats safe and see them on all your devices.</p>
@@ -183,6 +179,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=134"></script>
+  <script type="module" src="app.js?v=135"></script>
 </body>
 </html>
