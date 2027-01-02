@@ -15,7 +15,7 @@
   on weaker moves, and undo and redo. It has its own lesson.
 - **Win card** with a celebration GIF and a share button.
 - **Stats** from the chart button: the same nine numbers friends compare, with a calendar of the days you played,
-  distance from optimal play, and your best comeback, which you can watch again. Tap any other number to
+  your move score, and your best comeback, which you can watch again. Tap any other number to
   see it over time.
 - **No account needed.** Your games, settings and lesson progress are saved in your browser. A game
   in progress is still there when you come back.
@@ -48,7 +48,12 @@ and the dice stay the same.
 ### Stats
 
 - **Distance from optimal** is the win chance your moves gave up compared with the best move each
-  time, in percentage points. The stats screen shows the average per move.
+  time, in percentage points.
+- The **move score**, out of 100, counts harder moves for more. A move's difficulty, from 0 to 10, is how likely
+  someone going on instinct, who leans towards the biggest tiles, is to miss the best move; it is an estimate, not
+  measured from real players. A best move earns all of it, and a weaker one less, down to nothing once it gives up
+  3 points of win chance. The score is what you earned out of the total difficulty you faced. It appears on the stats
+  screen (with the average distance per move) and when a game ends. Training mode rates each move as you make it.
 - A **perfect game** is a finished game where every move was optimal, and a **perfect win** also shuts
   the box. Equally good moves all count as optimal. Outside training mode, a star sits beside the turn
   number while a game is still perfect, and at the end of a perfect one it flies into the stats button.
@@ -64,7 +69,7 @@ and the dice stay the same.
 - **Invite a friend** opens a ready-to-send message on a phone, and copies it on a computer. Its link works
   for 7 days, for anyone who has it, and they have to accept. Removing a friend
   removes you from each other's lists and cancels your links.
-- The **leaderboard** ranks you and your friends by one stat at a time. Distance from optimal and shut rate
+- The **leaderboard** ranks you and your friends by one stat at a time. Move score, shut rate and perfect rate
   need 10 games. Friends see only the leaderboard; **Remove a friend** is under the invite button.
 - Each player's own browser works out the stats that friends see, so someone determined could fake them.
 

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { extname, normalize } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/worker.js";
-import { DoubleShutter, winChanceBefore } from "../docs/game.js?v=7";
+import { DoubleShutter, winChanceBefore } from "../docs/game.js?v=8";
 import { localDay, pack, summarize } from "../docs/stats.js";
 import { d1, migrate } from "./d1.mjs";
 

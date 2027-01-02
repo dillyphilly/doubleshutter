@@ -170,6 +170,16 @@ export function winChanceAfterRoll(game) {
   return afterRoll(states, openTiles(states), game.currentRoll);
 }
 
+/** The chance of shutting the box that each legal move for the current roll leaves: [{ tiles, p }]. */
+export function moveChances(game) {
+  const states = columnStates(game);
+  return game.moveOptions().map((tiles) => {
+    const next = [...states];
+    for (const t of tiles) next[t.index] += 1;
+    return { tiles, p: beforeRoll(next) };
+  });
+}
+
 // ---- Rarest win ------------------------------------------------------------
 // The winning game whose dice are least likely to come up. Choices don't count against it: any
 // legal move may be taken, so it prefers many small moves on long-shot rolls.

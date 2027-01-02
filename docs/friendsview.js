@@ -1,9 +1,9 @@
 // The Friends side of the stats screen: accepting invites, choosing a name, the leaderboard, and
 // inviting friends.
 
-import { unpack } from "./stats.js?v=4";
-import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=4";
-import { api } from "./sync.js?v=4";
+import { unpack } from "./stats.js?v=5";
+import { BOARDS, MIN_GAMES, rank } from "./leaderboard.js?v=5";
+import { api } from "./sync.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const INVITE = "ds-invite"; // the invite being answered, kept while signing in with Google

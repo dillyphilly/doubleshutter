@@ -17,7 +17,7 @@
   <meta property="og:title" content="Double Shutter">
   <meta property="og:description" content="Shut the Super Box!">
   <meta property="og:image" content="https://doubleshutter.io/icons/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=104">
 </head>
 <body class="no-training">
   <div id="top-edge" aria-hidden="true"></div>
@@ -58,11 +58,15 @@
         <button type="button" id="wp-next" class="wp-step" aria-label="Next event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       </div>
       <p id="hint" aria-live="polite"></p>
+      <!-- The finished game's move score, outside training mode. Takes no room, so nothing shifts. -->
+      <p id="game-score" aria-live="polite"></p>
       <p id="perfect" class="sr-only" aria-live="polite"></p>
       <!-- Win chance with best play: big number, history sparkline, scrub to inspect. -->
       <section id="winprob" aria-label="Win chance">
         <div id="wp-chart"><svg id="wp-svg" role="img"></svg><div id="wp-labels" aria-hidden="true"></div></div>
         <div class="wp-value"><span id="wp-num"><span class="num-text">–</span></span><span id="wp-delta" class="flat"><span class="delta-text"></span></span></div>
+        <!-- How hard the move on show was, and what it kept of that. -->
+        <p id="wp-move"></p>
         <p id="wp-live" class="sr-only" aria-live="polite"></p>
       </section>
     </div>
@@ -179,6 +183,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=135"></script>
+  <script type="module" src="app.js?v=136"></script>
 </body>
 </html>

@@ -24,10 +24,14 @@ const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 /** A copy of packed stats with only the fields we keep, or null if the numbers can't be right. */
 export function cleanStats(sent) {
   try {
-    const { games, wins, moves, distance, perfectGames, perfectWins, days, comeback } = sent;
+    const { games, wins, moves, distance, perfectGames, perfectWins, days, comeback, earned, possible } = sent;
     if (sent.v !== 1 || ![games, wins, moves, perfectGames, perfectWins].every(isCount)) return null;
     if (wins > games || perfectGames > games || perfectWins > Math.min(wins, perfectGames)) return null;
     if (!Number.isFinite(distance) || distance < 0 || distance > moves) return null;
+    // Points for the move score. A page loaded before it existed sends none.
+    const scored = earned !== undefined || possible !== undefined;
+    if (scored && !(Number.isFinite(earned) && Number.isFinite(possible)
+      && earned >= 0 && earned <= possible && possible <= 10 * moves)) return null;
     const kept = {};
     let played = 0, shut = 0;
     for (const [day, [p, w]] of Object.entries(days)) {
@@ -42,7 +46,7 @@ export function cleanStats(sent) {
       if (typeof id !== "string" || !Number.isFinite(low) || low < 0 || low > 1 || !isCount(lowAt)) return null;
     }
     return {
-      v: 1, games, wins, moves, distance, perfectGames, perfectWins, days: kept,
+      v: 1, games, wins, moves, distance, ...(scored && { earned, possible }), perfectGames, perfectWins, days: kept,
       comeback: comeback ? { id: comeback.id, low: comeback.low, lowAt: comeback.lowAt } : null,
     };
   } catch { return null; }

@@ -1,7 +1,7 @@
 // Once a game stops being perfect, a small red total slides out to the right of the turn chip: the win
 // chance its moves have given up so far, in points. It only looks back, like the star it follows.
 
-import { fmtPoints } from "./leaderboard.js?v=4";
+import { fmtPoints } from "./leaderboard.js?v=5";
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 // Flicked from the side, like a pin-wheel flying off its stick: one arc up and to the right, rolling all

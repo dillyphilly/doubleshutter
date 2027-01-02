@@ -2,10 +2,10 @@
 // games are always saved here first, and joining an account sends along the ones played before. An
 // account also has the stats that friends see, worked out here once its games are all in.
 
-import { pack, summarize } from "./stats.js?v=4";
+import { pack, summarize } from "./stats.js?v=5";
 import { loadAccount, loadGames, mergeGames, forgetAccount, markSynced, saveAccount } from "./store.js?v=3";
 
-const PUBLISHED = 1; // raise this to send everyone's stats again, such as after adding a new one
+const PUBLISHED = 2; // raise this to send everyone's stats again, such as after adding a new one
 const UPLOAD = 25; // games per request, the most the server takes
 
 export class ApiError extends Error {

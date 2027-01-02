@@ -1,12 +1,12 @@
 // The stats screen: the player's nine lifetime numbers and a calendar of the days played. The
 // Friends side is in friendsview.js.
 
-import { summarize, timeline, localDay } from "./stats.js?v=4";
+import { summarize, timeline, localDay } from "./stats.js?v=5";
 import { loadGames } from "./store.js?v=3";
-import { fmtChance, fmtPoints, plural } from "./leaderboard.js?v=4";
-import { createFriendsView } from "./friendsview.js?v=9";
+import { fmtChance, fmtPoints, fmtScore, plural } from "./leaderboard.js?v=5";
+import { createFriendsView } from "./friendsview.js?v=10";
 import { createStatsTour } from "./statstour.js?v=7";
-import { drawGraph } from "./statsgraph.js?v=4";
+import { drawGraph } from "./statsgraph.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 
@@ -109,7 +109,7 @@ export function createStatsView({ watch, sync }) {
   }
 
   function showNumbers() {
-    const { games, wins, moves, distance, perfectGames, perfectWins, comeback, bestDay, playedStreak, shutStreak } = stats;
+    const { games, wins, moves, distance, earned, possible, perfectGames, perfectWins, comeback, bestDay, playedStreak, shutStreak } = stats;
     const none = "–";
     const comebackTile = tile("Best comeback", comeback ? fmtChance(comeback.low) : none,
       comeback ? "Lowest chance won" : "Win a game to set one");
@@ -134,7 +134,8 @@ export function createStatsView({ watch, sync }) {
     // The same nine, in the same order, as the leaderboard's. Gold is a perfect game, purple anything to
     // do with shutting the box, and a perfect win, being both, runs from one to the other.
     $("stats-numbers").replaceChildren(
-      tile("From optimal", moves ? fmtPoints(distance / moves, 2) : none, "Points lost per move", "red", "distance"),
+      tile("Move score", possible ? fmtScore((100 * earned) / possible) : none,
+        moves ? `${fmtPoints(distance / moves, 2)} pts lost a move` : "Out of 100", "score", "score"),
       tile("Boxes shut", String(wins), `in ${plural(games, "game")}`, "box", "wins"),
       tile("Shut rate", games ? fmtChance(wins / games) : none, `${wins} of ${plural(games, "game")}`, "box", "rate"),
       comebackTile,

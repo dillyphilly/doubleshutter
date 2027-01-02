@@ -1,7 +1,7 @@
 // One of the player's stats over time, drawn in the place of the grid of numbers. A single series, so
 // the title names it and there is no legend; the value above the graph is the day under the pointer.
 
-import { fmtChance, fmtPoints, plural } from "./leaderboard.js?v=4";
+import { fmtChance, fmtScore, plural } from "./leaderboard.js?v=5";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const whole = (n) => String(Math.round(n));
@@ -13,10 +13,11 @@ const count = (title, color, key, note, unit, units) => ({
   read: (d) => (units && d[key] !== 1 ? `${d[key]} ${units}` : plural(d[key], unit)),
 });
 const STATS = {
-  distance: {
-    title: "From optimal", color: "red", line: "slope", note: "Your average so far, in points lost per move. Lower is better.",
-    value: (d) => (d.moves ? (d.distance / d.moves) * 100 : null), axis: (v) => v.toFixed(2),
-    read: (d) => (d.moves ? fmtPoints(d.distance / d.moves, 2) : "–"),
+  score: {
+    title: "Move score", color: "score", line: "slope",
+    note: "Your score so far, out of 100. Harder moves count for more.",
+    value: (d) => (d.possible ? (100 * d.earned) / d.possible : null),
+    read: (d) => (d.possible ? fmtScore((100 * d.earned) / d.possible) : "–"),
   },
   rate: {
     title: "Shut rate", color: "box", line: "slope", note: "The share of all your games so far that shut the box.",

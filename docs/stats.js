@@ -5,7 +5,7 @@
 // `day` is the player's local date (YYYY-MM-DD) when the game ended. A tile is row * 9 + column.
 // Both dice are kept even when one was used. A turn has no tiles if the game ended on its roll.
 
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll } from "./game.js?v=7";
+import { DoubleShutter, moveChances, winChanceBefore, winChanceAfterRoll } from "./game.js?v=8";
 
 const COLUMNS = 9;
 const EPSILON = 1e-12; // rounding noise, far below any real difference between moves
@@ -72,6 +72,57 @@ export function distanceOf(events) {
   return distance;
 }
 
+// ---- Move score -------------------------------------------------------------
+// A move is worth its difficulty, from 0 to 10: how likely someone going on instinct, who leans towards
+// the biggest tiles, is to miss the best move. The player keeps all of it for a best move and less the
+// more win chance they give up, down to nothing.
+const INSTINCT = 4; // how strongly instinct leans towards big tiles
+const NOTHING_AT = 0.03; // win chance given up at which a move earns nothing
+
+/** The difficulty of the move `game` is waiting for: 0 when every legal move is as good as the best. */
+export function difficultyOf(game) {
+  const moves = moveChances(game);
+  const best = Math.max(...moves.map((m) => m.p));
+  let all = 0, found = 0, worse = false;
+  for (const { tiles, p } of moves) {
+    const pull = Math.exp((INSTINCT * tiles.reduce((a, t) => a + t.value ** 2, 0)) / game.currentRoll ** 2);
+    all += pull;
+    if (best - p > EPSILON) worse = true;
+    else found += pull;
+  }
+  return worse ? 10 * (1 - found / all) : 0;
+}
+
+/**
+ * Rates the move at `events[i]`, which must be a "shut" event: { difficulty, earned, options }, where
+ * `earned` is the share of the difficulty the move kept.
+ */
+export function rateMove(events, i) {
+  const before = events[i - 1];
+  const game = new DoubleShutter();
+  game.board = before.board.map((r) => [...r]);
+  game.dice = [...before.dice];
+  const difficulty = difficultyOf(game);
+  const lost = before.p - events[i].p;
+  const credit = lost > EPSILON ? Math.max(0, 1 - lost / NOTHING_AT) : 1;
+  return { difficulty, earned: difficulty * credit, options: game.moveOptions().length };
+}
+
+/** The difficulty on offer and how much of it was earned, over the moves in `events`. */
+export function pointsOf(events) {
+  let earned = 0, possible = 0;
+  for (let i = 1; i < events.length; i++) {
+    if (events[i].kind !== "shut") continue;
+    const move = rateMove(events, i);
+    earned += move.earned;
+    possible += move.difficulty;
+  }
+  return { earned, possible };
+}
+
+/** The move score, from 0 to 100, or null if no move had anything to choose between. */
+export const moveScore = ({ earned, possible }) => (possible ? Math.min(100, (100 * earned) / possible) : null);
+
 /** What one saved game amounts to. A game left unfinished is neither won nor finished. */
 export function analyze(turns) {
   const { game, events } = replay(turns);
@@ -79,7 +130,7 @@ export function analyze(turns) {
   events.forEach((e, i) => { if (e.p < events[lowAt].p) lowAt = i; });
   const distance = distanceOf(events);
   return {
-    won: game.won, finished: game.isOver, distance,
+    ...pointsOf(events), won: game.won, finished: game.isOver, distance,
     moves: events.filter((e) => e.kind === "shut").length,
     perfect: game.isOver && distance === 0,
     low: events[lowAt].p, lowAt, // the least likely moment, and which event it was
@@ -137,7 +188,7 @@ export function timeline(games, today = localDay()) {
   if (!byDay.size) return [];
   const days = [...byDay.keys()].sort();
   const end = Math.max(dayNumber(today), dayNumber(days.at(-1)));
-  const total = { games: 0, wins: 0, moves: 0, distance: 0, perfectGames: 0, perfectWins: 0 };
+  const total = { games: 0, wins: 0, moves: 0, distance: 0, earned: 0, possible: 0, perfectGames: 0, perfectWins: 0 };
   let played = 0, shut = 0; // the streaks as of the day before
   const out = [];
   for (let n = dayNumber(days[0]); n <= end; n++) {
@@ -147,6 +198,8 @@ export function timeline(games, today = localDay()) {
       total.games += 1;
       total.moves += a.moves;
       total.distance += a.distance;
+      total.earned += a.earned;
+      total.possible += a.possible;
       if (!a.finished) continue;
       finished += 1;
       if (a.perfect) total.perfectGames += 1;
@@ -167,7 +220,7 @@ export function timeline(games, today = localDay()) {
 /** All the player's stats. Training games are left out: they show win chances and allow undo. */
 export function summarize(games, today = localDay()) {
   const s = {
-    games: 0, wins: 0, moves: 0, distance: 0, perfectGames: 0, perfectWins: 0,
+    games: 0, wins: 0, moves: 0, distance: 0, earned: 0, possible: 0, perfectGames: 0, perfectWins: 0,
     comeback: null, // { game, low, lowAt } for the win that came from the lowest chance
     days: new Map(), // day -> { played, wins }, counting finished games
   };
@@ -177,6 +230,8 @@ export function summarize(games, today = localDay()) {
     s.games += 1;
     s.moves += a.moves;
     s.distance += a.distance;
+    s.earned += a.earned;
+    s.possible += a.possible;
     if (!a.finished) continue;
     const day = s.days.get(game.day) ?? { played: 0, wins: 0 };
     s.days.set(game.day, day);
@@ -205,9 +260,9 @@ function addDays(s, today) {
 
 // ---- Sharing with friends --------------------------------------------------
 /** Stats as they are sent to friends: the totals and days, with the id of the best comeback but no games. */
-export function pack({ games, wins, moves, distance, perfectGames, perfectWins, days, comeback }) {
+export function pack({ games, wins, moves, distance, earned, possible, perfectGames, perfectWins, days, comeback }) {
   return {
-    v: 1, games, wins, moves, distance, perfectGames, perfectWins,
+    v: 1, games, wins, moves, distance, earned, possible, perfectGames, perfectWins,
     days: Object.fromEntries([...days].map(([day, { played, wins: shut }]) => [day, [played, shut]])),
     comeback: comeback && { id: comeback.game.id, low: comeback.low, lowAt: comeback.lowAt },
   };

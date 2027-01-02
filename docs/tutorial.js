@@ -29,7 +29,7 @@ export function createTutorial(game) {
         look: chip },
       { text: "The red number is how far you are from optimal. That move gave up 3.5 points of your chance to shut the box.",
         look: debt },
-      { text: "Each weaker move adds to it, so the closer to zero, the better. Your stats show the average per move as From optimal.",
+      { text: "Each weaker move adds to it, so the closer to zero, the better. Your stats show the average lost per move under Move score.",
         look: debt },
       { text: "Let’s skip ahead a few turns, to the end of a game." },
       // Every tile shut except the top 3 and top 1.

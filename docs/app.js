@@ -1,13 +1,14 @@
-import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=7";
+import { DoubleShutter, winChanceBefore, winChanceAfterRoll, rarestWin } from "./game.js?v=8";
 import { celebrate, reopenCelebration } from "./celebrate.js?v=6";
-import { createTutorial } from "./tutorial.js?v=15";
+import { createTutorial } from "./tutorial.js?v=16";
 import { startTour } from "./tour.js?v=4";
-import { distanceOf, localDay, replay, turnsOf } from "./stats.js?v=4";
+import { distanceOf, localDay, moveScore, pointsOf, rateMove, replay, turnsOf } from "./stats.js?v=5";
+import { fmtScore } from "./leaderboard.js?v=5";
 import { HISTORY_KEYS, clearCurrent, loadCurrent, newId, saveCurrent, saveGame } from "./store.js?v=3";
-import { createStatsView } from "./statsview.js?v=19";
-import { createSync } from "./sync.js?v=4";
+import { createStatsView } from "./statsview.js?v=20";
+import { createSync } from "./sync.js?v=5";
 import { cancelStar, createStarMark, flyStar } from "./star.js?v=6";
-import { createTally } from "./tally.js?v=10";
+import { createTally } from "./tally.js?v=11";
 
 const DIE_FACES = "⚀⚁⚂⚃⚄⚅";
 const $ = (id) => document.getElementById(id);
@@ -291,6 +292,7 @@ function newGame() {
   shownRoll = null;
   history = [startEntry()];
   resetWinProbView();
+  paintMove(0); // the last game's line fades out with it
   render();
   if (old) startIntro(old);
   else drawWinProb();
@@ -587,6 +589,40 @@ function paintStar() {
     else mark.hide();
   }
   paintTally(own && !training);
+  paintScore(own && !training && !historyMode && game.isOver);
+}
+
+// The number stays in place while the line fades out.
+function paintScore(over) {
+  const score = over ? moveScore(pointsOf(history)) : null;
+  const line = $("game-score");
+  if (score !== null) {
+    const text = fmtScore(score);
+    if (line.querySelector("b")?.textContent !== text || !line.classList.contains("on")) {
+      const number = document.createElement("b");
+      number.textContent = text;
+      line.replaceChildren("Move score ", number);
+    }
+  }
+  line.classList.toggle("on", score !== null);
+}
+
+// Training mode: how hard the move on show was, from 0 to 10, and how much of that it kept.
+function paintMove(i) {
+  const line = $("wp-move");
+  const shown = !tutorial.active && history[i]?.kind === "shut";
+  line.classList.toggle("on", shown);
+  if (!shown) return;
+  const { difficulty, earned, options } = rateMove(history, i);
+  if (!difficulty) return line.replaceChildren(options > 1 ? "Every move was best" : "Only one move");
+  const number = (value, className = "") => {
+    const b = document.createElement("b");
+    b.className = className;
+    b.textContent = value > 0 ? value.toFixed(1) : "0";
+    return b;
+  };
+  const kind = difficulty >= 6 ? "Hard move" : difficulty >= 3 ? "Tricky move" : "Easy move";
+  line.replaceChildren(`${kind} `, number(difficulty), " · scored ", number(earned, earned < difficulty ? "missed" : ""));
 }
 
 function paintTally(counting) {
@@ -1058,6 +1094,7 @@ function updateWinProbText() {
   deltaText.textContent = deltaValue;
 
   updateArrows();
+  paintMove(i);
 
   // The graph labels are visual only; screen readers get the selected event here.
   $("wp-live").textContent = (scrubIndex !== null ? `${describeEvent(e)}. ` : "") +

@@ -8,14 +8,18 @@ export function fmtPoints(distance, digits = 1) {
   return distance > 0 && Number(text) === 0 ? `<${(10 ** -digits).toFixed(digits)}` : text;
 }
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A move score out of 100. Only a flawless record reads as 100. */
+export const fmtScore = (score) => String(score > 99.999999 ? 100 : Math.min(99, Math.round(score)));
 export const fmtChance = (p) => `${(p * 100).toFixed(1)}%`;
 
 // `score` is null when there is nothing to rank yet. Scores that are only noise apart are equal.
 const count = (key, label, note) => ({ key, label, note, score: (s) => s[key], show: (s) => String(s[key]) });
 export const BOARDS = [
   {
-    key: "distance", label: "From optimal", note: "Win chance points lost per move. Lower is better.", lowest: true,
-    average: true, score: (s) => (s.moves ? s.distance / s.moves : null), show: (s) => fmtPoints(s.distance / s.moves, 2),
+    key: "score", label: "Move score", note: "How good your moves are, out of 100. Harder moves count for more.",
+    // A friend whose browser hasn't sent their points yet has none to rank.
+    average: true, score: (s) => (s.possible ? (100 * s.earned) / s.possible : null),
+    show: (s) => fmtScore((100 * s.earned) / s.possible),
   },
   count("wins", "Boxes shut", "Every box shut so far."),
   {

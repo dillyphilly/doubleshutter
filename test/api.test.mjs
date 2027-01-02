@@ -185,7 +185,7 @@ async function pair() {
   return { ana, ben };
 }
 const packed = (extra = {}) => ({
-  v: 1, games: 3, wins: 1, moves: 9, distance: 0.2, perfectGames: 1, perfectWins: 0,
+  v: 1, games: 3, wins: 1, moves: 9, distance: 0.2, earned: 20.5, possible: 30, perfectGames: 1, perfectWins: 0,
   days: { "2027-01-01": [2, 1] }, comeback: { id: "game-000-a1", low: 0.01, lowAt: 3 }, ...extra,
 });
 
@@ -257,7 +257,7 @@ test("friends need a name, and an account", async () => {
 test("stats that can't be right are refused", async () => {
   const { cookie } = await person("Ana");
   for (const bad of [
-    null, { v: 2 }, { wins: 4 }, { wins: 2 }, { distance: 10 }, { distance: "0" }, { games: 1.5 }, { perfectWins: 2 },
+    null, { v: 2 }, { wins: 4 }, { wins: 2 }, { distance: 10 }, { distance: "0" }, { earned: 31 }, { possible: 91 }, { possible: "30" }, { earned: undefined }, { games: 1.5 }, { perfectWins: 2 },
     { days: { "2027-02-30": [2, 1] } }, { days: { "2027-01-01": [1, 2] } }, { days: { "2027-01-01": [9, 1] } },
     { comeback: null }, { comeback: { id: "x", low: 2, lowAt: 1 } }, { days: null },
   ]) {

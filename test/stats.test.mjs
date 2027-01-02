@@ -1,9 +1,9 @@
 // Run with: node --test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DoubleShutter, winChanceBefore, rarestWin } from "../docs/game.js?v=7";
-import { analyze, distanceOf, pack, replay, streak, summarize, timeline, turnsOf, unpack } from "../docs/stats.js";
-import { BOARDS, rank } from "../docs/leaderboard.js";
+import { DoubleShutter, winChanceBefore, rarestWin } from "../docs/game.js?v=8";
+import { analyze, difficultyOf, distanceOf, moveScore, pack, replay, streak, summarize, timeline, turnsOf, unpack } from "../docs/stats.js";
+import { BOARDS, fmtScore, rank } from "../docs/leaderboard.js";
 import { cleanStats } from "../src/friends.js";
 
 const code = (tiles) => tiles.map((t) => t.row * 9 + t.index);
@@ -130,7 +130,7 @@ test("friends see the same stats the player does", () => {
     const sent = JSON.parse(JSON.stringify(pack(own)));
     assert.deepEqual(cleanStats(sent), sent); // the server takes them as they are
     const seen = unpack(sent, today);
-    for (const key of ["games", "wins", "moves", "distance", "perfectGames", "perfectWins", "days", "bestDay", "playedStreak", "shutStreak"]) {
+    for (const key of ["games", "wins", "moves", "distance", "earned", "possible", "perfectGames", "perfectWins", "days", "bestDay", "playedStreak", "shutStreak"]) {
       assert.deepEqual(seen[key], own[key], key);
     }
     assert.equal(seen.comeback?.low, own.comeback?.low);
@@ -140,21 +140,23 @@ test("friends see the same stats the player does", () => {
 
 test("the leaderboard", () => {
   const stats = (extra) => ({
-    games: 20, wins: 2, moves: 100, distance: 1, perfectGames: 1, perfectWins: 0, comeback: { low: 0.1 },
+    games: 20, wins: 2, moves: 100, distance: 1, earned: 60, possible: 100, perfectGames: 1, perfectWins: 0, comeback: { low: 0.1 },
     playedStreak: { current: 1 }, shutStreak: { best: 1 }, bestDay: null, ...extra,
   });
   const people = [
     { name: "Ana", stats: stats({}) }, { name: "Dee", stats: null },
-    { name: "Ben", stats: stats({ distance: 0.5, wins: 1, comeback: { low: 0.01 } }) },
-    { name: "Cal", stats: stats({ games: 9, wins: 9, distance: 0, comeback: null }) }, { name: "Abe", stats: stats({}) },
+    { name: "Ben", stats: stats({ earned: 80.4, wins: 1, comeback: { low: 0.01 } }) },
+    { name: "Cal", stats: stats({ games: 9, wins: 9, earned: 100, comeback: null }) }, { name: "Abe", stats: stats({}) },
   ];
   const order = (key) => rank(people, BOARDS.find((b) => b.key === key)).map((r) => [r.person.name, r.place, r.text]);
-  assert.deepEqual(order("distance"), [ // the lowest wins, and too few games has no place
-    ["Ben", 1, "0.50"], ["Abe", 2, "1.00"], ["Ana", 2, "1.00"], ["Cal", null, "9 of 10 games"], ["Dee", null, "No games yet"],
+  assert.deepEqual(order("score"), [ // the highest wins, and too few games has no place
+    ["Ben", 1, "80"], ["Abe", 2, "60"], ["Ana", 2, "60"], ["Cal", null, "9 of 10 games"], ["Dee", null, "No games yet"],
   ]);
   assert.deepEqual(order("rate").slice(0, 3), [["Abe", 1, "10.0%"], ["Ana", 1, "10.0%"], ["Ben", 3, "5.0%"]]);
   assert.deepEqual(order("wins")[0], ["Cal", 1, "9"]);
   assert.deepEqual(order("comeback").map((r) => r[2]), ["1.0%", "10.0%", "10.0%", "–", "No games yet"]);
+  const old = [{ name: "Eve", stats: stats({ earned: undefined, possible: undefined }) }];
+  assert.deepEqual(rank(old, BOARDS[0]).map((r) => [r.place, r.text]), [[null, "–"]]);
   for (const board of BOARDS) assert.equal(rank(people, board).length, 5, board.key);
 });
 
@@ -167,8 +169,37 @@ test("the timeline runs day by day and ends where the totals do", () => {
   assert.deepEqual(days.map((d) => d.playedStreak), [1, 2, 0, 1, 1]); // today doesn't break it yet
   const totals = summarize(games, "2026-03-05");
   const last = days.at(-1);
-  for (const key of ["games", "wins", "moves", "distance", "perfectGames", "perfectWins"]) assert.equal(last[key], totals[key], key);
+  for (const key of ["games", "wins", "moves", "distance", "earned", "possible", "perfectGames", "perfectWins"]) assert.equal(last[key], totals[key], key);
   assert.equal(last.playedStreak, totals.playedStreak.current);
   assert.equal(last.shutStreak, totals.shutStreak.current);
   assert.deepEqual(timeline([], "2026-03-05"), []);
+});
+
+test("the move score weighs each move by its difficulty", () => {
+  const random = seeded(11);
+  let worst = 100;
+  for (let i = 0; i < 20; i++) {
+    const best = analyze(play(true, random).turns);
+    if (best.possible) assert.equal(fmtScore(moveScore(best)), "100");
+    const bad = analyze(play(false, random).turns);
+    assert.ok(bad.earned >= 0 && bad.earned <= bad.possible);
+    assert.ok(bad.possible <= 10 * bad.moves);
+    if (bad.possible) worst = Math.min(worst, moveScore(bad));
+  }
+  assert.ok(worst < 50);
+});
+
+test("a move with nothing to choose between has no difficulty", () => {
+  const game = new DoubleShutter();
+  game.dice = [2]; // only the 2 makes 2
+  assert.equal(difficultyOf(game), 0);
+  game.dice = [6, 6];
+  assert.ok(difficultyOf(game) > 5);
+  assert.equal(moveScore({ earned: 0, possible: 0 }), null);
+});
+
+test("only a flawless move score reads as 100", () => {
+  assert.equal(fmtScore(100), "100");
+  assert.equal(fmtScore(99.9), "99");
+  assert.equal(fmtScore(0), "0");
 });
